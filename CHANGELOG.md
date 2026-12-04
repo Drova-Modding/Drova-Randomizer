@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0] - 2026-12-04
+### Added
+- New option "Better loot in later areas". Strong gear lies only in areas you reach later, and found items roll rarer the further you get: early areas give at most rare items, legendaries come from the Red Moor onwards, and the Red Tower gives only legendaries. Milestones count as later the more you reach. Shops follow it too: early traders sell early gear, and stock a trader only gets in a later chapter can be strong. Off by default, so runs already started stay as they are.
+- New elite traits: Brood (releases a pack when it dies), Plaguebearer (hitting it can poison you), Enraged (hits harder below a third of its health), Undying (survives its first killing blow and heals), Unstoppable (cannot be staggered or rooted), Exhausting (its hits drain stamina), Siphoning (its hits drain flow), Frenzied (attacks faster), Crushing (staggers harder) and Blighting (its hits weaken your healing for a while).
+- New item bonuses: Slaying (more damage against elites), Haste (faster attacks), Ruin (harder critical hits) and Sorcery (part of the damage turns magical) on weapons, and the Quiver (a chance not to use ammunition) on bows and slings. Armour, magic resistance, maximum stamina, movement speed, flow regeneration, Greed (more gold from elites) and Fortune (found items can be a rarity higher) on armour, rings and trinkets. Also Staggering, Execution (more damage below 30% health) and Feasting (kills heal) on weapons, Vigour (stamina regeneration), Ease (cheaper stamina), Steadfastness (less stagger) and the Second Wind (survives a killing blow once every 90 seconds) on armour, rings and amulets.
+- A weapon variant needs a little more or less power than its base item.
+- New option "Cursed items": some epic and legendary items you find or elites drop are cursed, with a power far beyond their rarity and a price. Weapon powers: Carnage (much more damage), Echoes (hits can strike again), Storms (hits arc to two nearby enemies), the Reaper (kills heal and speed you up), Frenzy (much faster attacks), Bloodlust (strong leech), Overload (its spell on every hit) and, on bows and slings, the Volley (three arrows or stones per shot). Armour, ring and amulet powers: the Juggernaut (much armour, cannot be staggered), the Phoenix (survives a killing blow), Mirrors (strong thorns), Avarice (rarer finds), Wrath (all your hits deal more) and the Gale (much faster movement). Prices: more damage taken, less maximum health, weaker healing, slower movement, slower attacks, costlier stamina, hits that cost health or elites hitting harder. Off by default.
+- New option "More enemies": Off, More, Many or Crazy (five to ten extra creatures at each monster spawner). The extras are the same on every load and for every co-op player, and the ones you kill stay dead. Off by default.
+
+### Changed
+- Hit effects of items trigger more often the rarer the item: 15% when rare, 20% when epic and 25% when legendary, instead of always 20%. Armour, rings and amulets with a hit effect cast it either when you are hit or on your own hits, as their tooltip says.
+- Hit effects roll from the run's seed instead of the game's random numbers. In co-op one machine rolls each hit, as before.
+- A summoner calls its first pack as soon as the fight starts, also when it strikes first. Epic summoners call three packs 15 seconds apart and legendary ones four packs 12 seconds apart, instead of two 20 seconds apart.
+- One elite drop never holds the same unique twice. A unique already in it is replaced by another legendary item.
+- Some elites have a different special trait and some items a different bonus than before.
+
+### Fixed
+- A summoner that used up its calls no longer starts over when the fight goes on.
+- A loose item no longer shows an icon larger than the item art it replaces. Small pickups such as berries or boots showed the placed item's icon far too big.
+
 ## [0.4.0] - 2026-11-28
 ### Added
 - Elites can have a special trait: Vampiric (heals from its hits), Thorned (hurts whoever hits it), Volatile (bursts when it dies), Jailer (roots its target), Summoner (calls a pack once or twice per fight) or Regenerating. Every legendary elite has one.
