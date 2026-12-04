@@ -817,6 +817,7 @@ def build_locations():
                 "area": rec.get("area", ""),
                 "faction": rec.get("faction", "neutral"),
                 "classification": "default",
+                "chapter": rec.get("chapter", 0),
             })
             # A slot with an authored stock stack sells several checks: the base location is unit 1
             # and units 2..K append, capped so bulk-material stacks (160x povage) cannot flood the pool. Past the cap the
@@ -831,6 +832,7 @@ def build_locations():
                     "area": rec.get("area", ""),
                     "faction": rec.get("faction", "neutral"),
                     "classification": "default",
+                    "chapter": rec.get("chapter", 0),
                 })
         if trader_units:
             print("added %d extra trader unit location(s) from stocked stacks (cap %d)" % (trader_units, TRADER_UNIT_CAP))
@@ -933,10 +935,11 @@ def write_cs_locations(locations):
         "        {",
     ]
     for loc in locations:
-        lines.append('            new LocationDef("%s", "%s", LocationCategory.%s, "%s", Faction.%s, %d),' % (
+        chapter = ", %d" % loc["chapter"] if loc.get("chapter") else ""
+        lines.append('            new LocationDef("%s", "%s", LocationCategory.%s, "%s", Faction.%s, %d%s),' % (
             cs_escape(loc["key"]), cs_escape(loc["name"]),
             CATEGORY_ENUM.get(loc["category"], loc["category"]), cs_escape(loc.get("area", "")),
-            FACTION_ENUM[loc.get("faction", "neutral")], number(loc)))
+            FACTION_ENUM[loc.get("faction", "neutral")], number(loc), chapter))
     lines += [
         "        };",
         "",

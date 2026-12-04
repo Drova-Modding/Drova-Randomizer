@@ -10,7 +10,7 @@ A run invincibility
 A run rando_start 4242 default resources=1 caches=1 muggings=1
 A expect state contains "rando=4242 checked=0" timeout=10
 
-# Mugging Elgar (Heath) gives a heart only: he keeps his frog mask, armor and weapons, loses his herbs.
+# Mugging Elgar (Heath) gives a flow plant only: he keeps his frog mask, armor and weapons, loses his herbs.
 A unequip
 A tp -2096,-6860
 sleep 4
@@ -32,7 +32,7 @@ sleep 3
 A tpnear $elgar 10 0
 A expect rando_mug $elgar == used timeout=10
 A expect state contains "checked=1" timeout=10
-A expect inventory item_heart contains "item_heart" timeout=10
+A expect inventory flowPlant_0 contains "item_flowPlant_0" timeout=10
 A takeall
 sleep 1
 A expect inventory mask == none
@@ -46,17 +46,17 @@ sleep 2
 A skip first
 A expect inventory mask contains "helmet_mask_frog_name:1" timeout=30
 
-# Seed 4242: Coniferous Forest - Resource 7 (an iron vein) holds a flow plant. A skipped minigame gives
+# Seed 4242: Coniferous Forest - Resource 7 (an iron vein) holds a mushroom. A skipped minigame gives
 # only them, through Interact_Bhvr_ResourceSpot.GetItems.
 A tp -2600,-3720
 sleep 4
 A expect use Interact_ItemMinigame 300 contains used timeout=15
 A expect state contains "checked=2" timeout=10
-A expect inventory flowPlant_0 contains "item_flowPlant_0" timeout=10
+A expect inventory mushroom contains "item_mushroom" timeout=10
 A expect inventory ironore == none
 A expect rando_hooks Interact_Bhvr_ResourceSpot.GetItems !contains "=0"
 
-# Coniferous Forest - Cache 4 breaks to an axe and holds a small experience boost (SpawnFromLootTable.SpawnLoot).
+# Coniferous Forest - Cache 4 breaks to an axe and holds a whiskey (SpawnFromLootTable.SpawnLoot).
 A equip weapon_axe_blaansoldsword
 A tp -1810,-4591
 sleep 4

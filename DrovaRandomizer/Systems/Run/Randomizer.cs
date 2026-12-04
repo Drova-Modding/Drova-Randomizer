@@ -262,7 +262,9 @@ namespace DrovaRandomizer.Systems.Run
             ItemDef item = ItemTable.Get(Seed.Placement[location.Key])!;
             if (grant)
             {
-                State.PendingGrants.Add(item.Id);
+                State.PendingGrants.Add(Seed.Options.On(RandoOptions.AreaLoot)
+                    ? item.Id + ItemGranter.TierSeparator + Generator.LocationTier(location, Seed.Options).ToString(CultureInfo.InvariantCulture)
+                    : item.Id);
             }
             _persistDirty = true;
             MelonLogger.Msg("[Rando] " + source + ": '" + location.Name + "' holds '" + item.Name + "'.");

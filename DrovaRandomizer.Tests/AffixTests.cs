@@ -9,7 +9,9 @@ namespace DrovaRandomizer.Tests
     public class AffixTests
     {
         private static readonly string[] Specials =
-            [Affixes.Vampiric, Affixes.Thorns, Affixes.Explosive, Affixes.Jailer, Affixes.Summoner, Affixes.Regenerating];
+            [Affixes.Vampiric, Affixes.Thorns, Affixes.Explosive, Affixes.Jailer, Affixes.Summoner, Affixes.Regenerating,
+                Affixes.Brood, Affixes.Plaguebearer, Affixes.Enraged, Affixes.Undying, Affixes.Unstoppable, Affixes.Exhausting, Affixes.Siphoning,
+                Affixes.Frenzied, Affixes.Crushing, Affixes.Blighting];
 
         [Fact]
         public void EnemyRollsAreStableAndBounded()
@@ -119,6 +121,93 @@ namespace DrovaRandomizer.Tests
             Assert.Equal(16, Affixes.BonusAmount(Affixes.Leech, 4));
             Assert.Equal(32, Affixes.BonusAmount(Affixes.Thorns, 4));
             Assert.Equal(20, Affixes.BonusAmount(Affixes.Vitality, 4));
+        }
+
+        [Fact]
+        public void CursedItemsCarryAPowerAndAPrice()
+        {
+            HashSet<string> weaponCurses = [];
+            HashSet<string> prices = [];
+            foreach (string baseId in new[] { "weapon_sword_longsword", "weapon_axe_bronzeTusk", "weapon_bow_shortBow", "item_armorring_0" })
+            {
+                for (int i = 0; i < 100; i++)
+                {
+                    string id = Affixes.CursedId(baseId + i, 4);
+                    bool weapon = baseId.StartsWith("weapon", StringComparison.Ordinal);
+                    ItemAffix affix = Affixes.RollCursed(id, 4, weapon);
+                    Assert.Equal(affix, Affixes.RollCursed(id, 4, weapon));
+                    Assert.NotEqual("", affix.Curse);
+                    Assert.NotEqual("", affix.Price);
+                    Assert.StartsWith("Cursed Thing of ", Affixes.VariantName(affix, "Thing"));
+                    Assert.StartsWith("Curse: ", Affixes.PriceText(affix.Price));
+                    Assert.True(affix.Curse != Affixes.Volley || baseId.Contains("_bow_"), id);
+                    Assert.True(affix.Curse != Affixes.Carnage || affix.Power >= 2f, id);
+                    Assert.True(affix.Curse != Affixes.Overload || affix.Proc != "", id);
+                    (weapon ? weaponCurses : prices).Add(weapon ? affix.Curse : affix.Price);
+                }
+            }
+            Assert.Equal(8, weaponCurses.Count);
+            Assert.Equal(8, prices.Count);
+            Assert.Equal(75, Affixes.CurseAmount(Affixes.Carnage, 3));
+            Assert.Equal("weapon_sword_longsword_r4c", Affixes.CursedId("weapon_sword_longsword", 4));
+        }
+
+        [Fact]
+        public void RarerItemsProcMoreOftenAndArmourCanProcOnAttack()
+        {
+            Assert.Equal([0.15f, 0.2f, 0.25f], new[] { 2, 3, 4 }.Select(Affixes.ItemProcChance));
+            List<ItemAffix> armour = [.. Enumerable.Range(0, 200).Select(i => Affixes.RollItem(Affixes.VariantId("item_armorring_" + i, 4, 0), 4, false))];
+            Assert.InRange(armour.Count(affix => affix.OnAttack), 70, 130);
+            Assert.All(armour.Where(affix => affix.OnAttack), affix => Assert.NotEqual("", affix.Proc));
+            Assert.DoesNotContain(Enumerable.Range(0, 200), i => Affixes.RollItem(Affixes.VariantId("weapon_sword_" + i, 4, 0), 4, true).OnAttack);
+        }
+
+        [Fact]
+        public void RequiredPowerVariesALittle()
+        {
+            List<int> rolls = [.. Enumerable.Range(0, 200).Select(i => Affixes.RequiredPower("weapon_axe_bronzeTusk_r" + i, 40))];
+            Assert.All(rolls, roll => Assert.InRange(roll, 36, 44));
+            Assert.Equal(9, rolls.Distinct().Count());
+            Assert.Equal(rolls[0], Affixes.RequiredPower("weapon_axe_bronzeTusk_r0", 40));
+            Assert.All(Enumerable.Range(0, 50), i => Assert.InRange(Affixes.RequiredPower("dagger" + i, 3), 2, 4));
+            Assert.Equal(0, Affixes.RequiredPower("dagger", 0));
+        }
+
+        [Fact]
+        public void OnlyBowsAndSlingsSaveAmmunition()
+        {
+            int quivers = 0;
+            foreach (string baseId in new[] { "weapon_bow_shortBow", "weapon_sling_coarseSling", "weapon_axe_bronzeTusk", "weapon_sword_longsword" })
+            {
+                for (int i = 0; i < 200; i++)
+                {
+                    string id = Affixes.VariantId(baseId + i, 2, 0);
+                    bool quiver = Affixes.RollItem(id, 2, true).Bonus == Affixes.Quiver;
+                    Assert.True(!quiver || baseId.Contains("_bow_") || baseId.Contains("_sling_"), id);
+                    quivers += quiver ? 1 : 0;
+                }
+            }
+            Assert.InRange(quivers, 10, 80);
+        }
+
+        [Fact]
+        public void LaterAreasRollRarerItems()
+        {
+            SeededRandom random = new(99);
+            int[][] counts = [.. Enumerable.Range(-1, Affixes.MaxRarity + 2).Select(tier =>
+            {
+                int[] byRarity = new int[Affixes.MaxRarity + 1];
+                for (int i = 0; i < 4000; i++)
+                {
+                    byRarity[Affixes.RollItemRarity(random, tier)]++;
+                }
+                return byRarity;
+            })];
+
+            Assert.Equal(0, counts[1][3] + counts[1][4]);
+            Assert.Equal(0, counts[2][4]);
+            Assert.Equal(4000, counts[5][4]);
+            Assert.True(counts[4][4] > counts[3][4] && counts[0][4] > 0);
         }
 
         [Fact]
@@ -253,7 +342,8 @@ namespace DrovaRandomizer.Tests
         {
             Assert.Equal(Affixes.SummonSpell("guid1"), Affixes.SummonSpell("guid1"));
             Assert.StartsWith("flow_conjure_", Affixes.SummonSpell("guid2"));
-            Assert.Equal([1, 1, 2, 2], Enumerable.Range(1, 4).Select(Affixes.SummonCasts));
+            Assert.Equal([1, 1, 3, 4], Enumerable.Range(1, 4).Select(Affixes.SummonCasts));
+            Assert.Equal([20f, 20f, 15f, 12f], Enumerable.Range(1, 4).Select(Affixes.SummonInterval));
         }
     }
 }

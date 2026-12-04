@@ -50,6 +50,8 @@ C expect health $adder contains dead timeout=10
 C equip weapon_axe_bronzeTusk_r4v0
 C tpnear $elite 25 0
 C expect near $elite 600 contains loaded timeout=20
+C rando_forcespecial $elite thorns
+C expect near $elite 600 contains loaded timeout=30
 C look $elite
 C press primaryattack 0.05
 sleep 1.5

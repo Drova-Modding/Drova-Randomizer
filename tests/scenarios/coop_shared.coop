@@ -25,22 +25,24 @@ B wait players=2 timeout=60
 B expect state contains "rando=4242" timeout=180
 B wait world=1 timeout=240
 
-# Seed 4242 (pickups on) puts Roast of the Past in Forest Primeval - Chest 1, the bag by the start.
+# Seed 4242 (pickups on) puts an essence stone in Forest Primeval - Chest 1, the bag by the start.
 B use Container_Bag 1500
 B expect state contains "checked=1" timeout=15
-B expect inventory roastofthepast contains "item_roastofthepast:" timeout=10
+B expect inventory essence_stone contains "item_essence_stone:" timeout=10
 A expect state contains "checked=1" timeout=15
-A expect inventory roastofthepast == none
+A expect inventory essence_stone == none
 
 # The host opening it afterwards gets nothing: no second item, no vanilla loot.
 A use Container_Bag 1500
 sleep 2
 A expect state contains "checked=1"
-A expect inventory roastofthepast == none
+A expect inventory essence_stone == none
 
 # A loose pickup shows its placed item. Once the client takes it, the co-op mod's shared loot removes the
 # host's copy for good, so no stale icon is left behind.
 A expect rando_pickup -2237,-5363 contains "icon" timeout=15
+# An icon never shows larger than the vanilla art of its pickup.
+A expect rando_pickups oversized == "0"
 B tp -2237,-5340
 B expect rando_pickup -2237,-5363 contains "icon" timeout=15
 B use Pickup_Misc_Material_Povage 60

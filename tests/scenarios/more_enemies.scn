@@ -1,0 +1,42 @@
+# More enemies: extra creatures beside the monster spawners, built from the seed. A killed extra stays dead after a save
+# and a restart of the game, and no extra is built twice.
+launch C
+C wait ready=1 timeout=240
+C wait saves=separate
+C load 5 0
+C wait world=1 timeout=240
+C expect state contains "rando=none" timeout=60
+C wait world=1 timeout=240
+C run rando_start 777 default more_enemies=2
+C expect state contains "rando=777 " timeout=10
+C expect rando_extras !contains " loaded=0 " timeout=60
+C expect rando_extras contains " dupes=0 "
+capture extra C rando_extra
+C expect near $extra 3000 contains loaded timeout=60
+C expect health $extra !contains dead
+C kill $extra
+C expect health $extra contains dead timeout=10
+C save 41
+# The game writes the save in the background.
+sleep 3
+stop C
+
+launch C
+C wait ready=1 timeout=240
+C wait saves=separate
+C load 5 41
+C wait world=1 timeout=240
+C expect state contains "rando=777 " timeout=60
+C expect near $extra 3000 contains loaded timeout=60
+C expect health $extra contains dead timeout=10
+C expect rando_extras !contains " loaded=0 " timeout=60
+C expect rando_extras contains " dupes=0 "
+
+# Without the option there are none.
+C load 5 0
+C wait world=1 timeout=240
+C expect state contains "rando=none" timeout=60
+C wait world=1 timeout=240
+C run rando_start 777 default
+C expect state contains "rando=777 " timeout=10
+C expect rando_extras contains "extras=0 " timeout=10

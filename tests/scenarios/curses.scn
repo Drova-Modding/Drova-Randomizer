@@ -1,0 +1,212 @@
+# Cursed items: a power beyond the item's rarity and a price, both in the tooltip, and both work in a fight. Also the
+# bonuses Execution, Feasting and Second Wind. Seed 4242: Adder_20 (elite) is a rare elite, the adder beside it common.
+# The training dummy outlasts any number of blows.
+set elite a48f735f-60d2-4ddc-a2c5-6614b8754fe5
+set adder 9d454245-51a2-45c6-98e0-2e9e18e469af
+set dummy e6678a4b-50ab-437c-a7fa-53ef05d0cc7b
+set bandit 644dccb6-bf1b-40c1-869a-60393d1d21b2
+set side 25
+launch C
+C wait ready=1 timeout=240
+C wait saves=separate
+
+set seed 4242
+include affix_run.part
+# Names and texts, the price in red. A scenario line ends at a hash, so the colour is left out.
+C expect rando_tooltip weapon_axe_bronzeTusk_r3c contains "Cursed Bronze Pickaxe of Carnage | Deals 75% more damage. <color=" timeout=10
+C expect rando_tooltip weapon_axe_bronzeTusk_r3c contains ">Curse: elites deal 50% more damage to you.</color>"
+C expect rando_tooltip item_armorring_0_r3c contains " of the Juggernaut | +24 armour. Cannot be staggered. <color="
+C expect rando_tooltip item_armorring_0_r3c contains ">Curse: actions cost 30% more stamina.</color>"
+C expect rando_tooltip weapon_axe_blaansoldsword_r4c contains " of Overload | Every hit: casts "
+C expect rando_tooltip weapon_bow_shortBow_r4c contains " of the Volley | Shoots two more arrows or stones at once."
+C expect rando_tooltip item_armorring_0_r4c contains " of the Phoenix | Survives a killing blow and heals 40% of maximum health, once every 90 seconds."
+C expect rando_itemstats weapon_axe_bronzeTusk_r3c contains "rarity=Epic"
+# Only the cursed items option hands them out.
+C expect rando_pickdrop 4 2 400 !contains "cursed="
+
+# Prices and powers that are stats apply on equip and come off with the item.
+C give item_armorring_0_r3c
+C give item_armorring_1_r4c
+C give weapon_axe_berserkAxe_r4c
+C give weapon_axe_heavyNailClub_r4c
+C give item_armorring_1_r2v0
+C give item_armorring_0_r2v0
+C expect inventory armorring_0_r2v0 contains "item_armorring_0_r2v0" timeout=10
+C expect equip item_armorring_0_r3c contains "equipped" timeout=10
+C expect rando_armour contains " staminacost=1.30 " timeout=10
+# A dodge costs 33 stamina, under the winded price 30% more.
+C expect rando_vitals me contains " stamina=100.0/100.0 " timeout=15
+C press dodge
+C expect rando_vitals me contains " stamina=57.1/100.0 " timeout=2
+C expect rando_armour contains " unstaggerable=True "
+C expect equip item_armorring_1_r4c contains "equipped" timeout=10
+C expect rando_armour contains " move=0.80 " timeout=10
+C expect equip weapon_axe_berserkAxe_r4c contains "equipped" timeout=10
+C expect rando_armour contains " haste=0.80 " timeout=10
+C expect equip weapon_axe_heavyNailClub_r4c contains "equipped" timeout=10
+C expect rando_armour contains "maxhealth=1000 " timeout=10
+C expect rando_armour contains " haste=1.00 "
+C expect equip item_armorring_1_r2v0 contains "equipped" timeout=10
+C expect equip item_armorring_0_r2v0 contains "equipped" timeout=10
+C expect rando_armour contains " move=1.00 " timeout=10
+C expect rando_armour contains " staminacost=1.00 "
+C expect rando_armour contains " unstaggerable=False "
+
+# Carnage hits twice as hard as the plain pickaxe, wrath adds to every hit, bloodprice costs health per hit, and a leech
+# heal under a barren price is halved.
+C give weapon_axe_bronzeTusk_r3c
+C give item_trinket_pureDmg_r3c
+C give armor_chest_bandit_T1_r4c
+C give armor_chest_leather_magielager_name_r4c
+C give weapon_axe_bloodReaper_r2v1
+C expect inventory bloodReaper_r2v1 contains "weapon_axe_bloodReaper_r2v1" timeout=10
+C expect equip weapon_axe_bronzeTusk_r3c contains "equipped" timeout=10
+C expect equip item_trinket_pureDmg_r3c contains "equipped" timeout=10
+C expect equip armor_chest_bandit_T1_r4c contains "equipped" timeout=10
+set target $dummy
+C expect near $dummy 2000 contains loaded timeout=20
+include swing.part
+include swing.part
+C expect rando_rarities contains "weapon_axe_bronzeTusk_r3c_2.68" timeout=10
+C expect rando_procs contains "Player_Main(Clone)>NPC_TrainingDummy (Clone):wrath:1.3"
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):bloodprice:21"
+C expect equip armor_chest_leather_magielager_name_r4c contains "equipped" timeout=10
+C expect equip weapon_axe_bloodReaper_r2v1 contains "equipped" timeout=10
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):weaker_heal:50" timeout=10
+
+# An echo strikes again, an overload weapon casts its spell on every hit.
+C give weapon_axe_blaansoldsword_r4c
+C expect inventory blaansoldsword_r4c contains "weapon_axe_blaansoldsword_r4c" timeout=10
+C expect equip weapon_axe_berserkAxe_r4c contains "equipped" timeout=10
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>NPC_TrainingDummy (Clone):echo:" timeout=10
+C expect equip weapon_axe_blaansoldsword_r4c contains "equipped" timeout=10
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>NPC_TrainingDummy (Clone):flow_shockingBlow:ability" timeout=10
+
+# Execution hits harder below 30% health. The dummy heals a big blow at once, the bandit does not.
+C give weapon_axe_blaansoldsword_r3v0
+C expect inventory blaansoldsword_r3v0 contains "weapon_axe_blaansoldsword_r3v0" timeout=10
+C expect equip weapon_axe_blaansoldsword_r3v0 contains "equipped" timeout=10
+set target $bandit
+set side -25
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C hit $bandit 550 pure nosource
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>Human_Bandit_RuinKasern_01 (Clone):execution:1.45" timeout=10
+set side 25
+
+# A volley shoots three arrows for one.
+C give weapon_bow_shortBow_r4c
+C give item_woodArrow 40
+C expect inventory woodArrow contains "item_woodArrow" timeout=10
+C expect equip weapon_bow_shortBow_r4c contains "equipped" timeout=10
+sleep 1.5
+C stance combat
+sleep 1.5
+C press secondaryattack 0.2
+sleep 3
+C tp -2132,-5262
+C expect near $dummy 2000 contains loaded timeout=20
+C tpnear $dummy 200 0
+C look $dummy
+C press primaryattack 1.2 0.01
+C expect rando_procs contains "Player_Main(Clone)>-:volley:2" timeout=10
+
+# A storm hit arcs to the adders nearby, a reaper kill heals and speeds the player up, a feasting kill heals.
+C hit me 300
+C give weapon_axe_heavyNailClub_r3c
+C expect inventory heavyNailClub_r3c contains "weapon_axe_heavyNailClub_r3c" timeout=10
+C expect equip weapon_axe_heavyNailClub_r3c contains "equipped" timeout=10
+set target $adder
+C tp -2132,-5262
+C expect near $adder 1000 contains loaded timeout=20
+include swing.part
+include swing.part
+C expect rando_procs contains ":storm:" timeout=10
+C expect equip weapon_axe_heavyNailClub_r4c contains "equipped" timeout=10
+set target $elite
+C expect near $elite 1000 contains loaded timeout=20
+include swing.part
+include swing.part
+include swing.part
+C expect health $elite contains dead timeout=10
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):reaper:30" timeout=10
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):feasting:150"
+
+# A phoenix ring survives a killing blow once, then waits out its cooldown.
+C give item_armorring_0_r4c
+C expect inventory armorring_0_r4c contains "item_armorring_0_r4c" timeout=10
+C expect equip item_armorring_0_r4c contains "equipped" timeout=10
+C hit me 5000
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):phoenix:" timeout=10
+C expect health me !contains dead
+C hit me 5000 pure nosource
+C expect health me contains dead timeout=10
+
+# Second wind does the same. A new load starts without the cooldown.
+include affix_run.part
+C give armor_chest_leather_magielager_name_r2v0
+C expect inventory magielager_name_r2v0 contains "magielager_name_r2v0" timeout=10
+C expect equip armor_chest_leather_magielager_name_r2v0 contains "equipped" timeout=10
+C hit me 5000
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):phoenix:104" timeout=10
+C expect health me !contains dead
+
+# An elite's hits on a wearer of a hunted price land harder, a fragile price takes more from every hit. Seed 271 makes
+# Kasern bandit 01 a rare elite. Adders never strike back, bandits do.
+set seed 271
+include affix_run.part
+# The juggernaut chest carries the fragile price. There is one ring slot.
+C give weapon_axe_bronzeTusk_r3c
+C give armor_chest_leather_name_r4c
+C expect inventory leather_name_r4c contains "armor_chest_leather_name_r4c" timeout=10
+C expect equip weapon_axe_bronzeTusk_r3c contains "equipped" timeout=10
+C expect equip armor_chest_leather_name_r4c contains "equipped" timeout=10
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C expect rando_elite $bandit contains "Rarity = 1," timeout=30
+C rando_forcespecial $bandit none
+C expect near $bandit 1000 contains loaded timeout=30
+C hit $bandit 1
+C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Player_Main(Clone):hunted:1.5" timeout=60
+C expect rando_procs contains ">Player_Main(Clone):fragile:1.35" timeout=10
+# The juggernaut chest keeps the player's poise full however the blows land.
+C expect rando_vitals me contains "poise=150.0/150.0 "
+
+# Under the option, epic and legendary elite drops and found items are sometimes cursed: about six of forty.
+C load 5 0
+C wait world=1 timeout=240
+C expect state contains "rando=none" timeout=60
+C wait world=1 timeout=240
+C run rando_start 4242 default rarities=1 cursed_items=1
+C expect state contains "rando=4242 " timeout=10
+C expect rando_pickdrop 4 2 400 contains " cursed=" timeout=10
+C expect rando_pickdrop 3 2 400 contains " cursed="
+C expect rando_pickdrop 2 2 400 !contains "cursed="
+C rando_grant weapon_axe_bronzeTusk@4 40
+C expect state contains "pending=0 " timeout=30
+C expect inventory bronzeTusk contains "weapon_axe_bronzeTusk_r4c:"
+
+# A reaper kill makes the player 30% faster for four seconds. This reaper axe's price is stamina, not health.
+C give weapon_axe_bronzeTusk_r4c
+C expect inventory bronzeTusk_r4c contains "bronzeTusk_r4c" timeout=10
+C expect equip weapon_axe_bronzeTusk_r4c contains "equipped" timeout=10
+C expect near $elite 1000 contains loaded timeout=20
+C expect rando_armour contains " move=1.00 " timeout=10
+C hit $elite 1000
+C expect health $elite contains dead timeout=10
+C expect rando_armour contains " move=1.30 " timeout=2
+C expect rando_armour contains " move=1.00 " timeout=8

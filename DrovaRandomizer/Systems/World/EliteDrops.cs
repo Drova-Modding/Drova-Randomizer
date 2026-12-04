@@ -30,6 +30,11 @@ namespace DrovaRandomizer.Systems.World
             try
             {
                 Actor? victim = entity != null ? entity.TryCast<Actor>() : null;
+                if (victim != null && Rarities.TryGetElite(victim, out EnemyAffix dead) && dead.Special == Affixes.Brood)
+                {
+                    EliteCombat.Hatch(victim);
+                }
+
                 Actor? player = Core.Player;
                 if (victim == null || player == null || !EliteLabels.WasFought(victim) || !Rarities.TryGetElite(victim, out EnemyAffix affix))
                 {
@@ -48,12 +53,12 @@ namespace DrovaRandomizer.Systems.World
                 }
 
                 int tier = Affixes.HealthTier(victim.GetHealth().BaseMaxHealth);
-                int gold = Affixes.EliteGold(affix.Rarity, tier);
+                int gold = Affixes.EliteGold(affix.Rarity, tier) * (100 + RarityItems.WornBonus(player, Affixes.GoldFind)) / 100;
                 player.GetInventory().AddItem(new ItemStack(ItemUtil.GetMoneyItem(), gold), true);
                 List<Item> drops = [];
                 for (int i = Random.value < DropChance[affix.Rarity] ? Affixes.DropCount(affix.Rarity, Rarities.LootRandom) : 0; i > 0; i--)
                 {
-                    Item? drop = RarityItems.PickDrop(affix.Rarity, tier);
+                    Item? drop = RarityItems.PickDrop(affix.Rarity, tier, drops);
                     if (drop != null)
                     {
                         player.GetInventory().AddItem(new ItemStack(drop, 1), true);

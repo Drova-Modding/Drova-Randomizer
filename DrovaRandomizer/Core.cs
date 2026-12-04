@@ -16,7 +16,7 @@ using Il2CppDrova;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(DrovaRandomizer.Core), "DrovaRandomizer", "0.4.0", "TrustNoOneElse")]
+[assembly: MelonInfo(typeof(DrovaRandomizer.Core), "DrovaRandomizer", "0.5.0", "TrustNoOneElse")]
 [assembly: MelonGame("Just2D", "Drova")]
 [assembly: MelonAdditionalDependencies("Drova_Modding_API")]
 
@@ -64,6 +64,7 @@ namespace DrovaRandomizer
                 new RuneHintOverlay(),
                 new FloorRiddleShuffler(),
                 new MonsterShuffler(),
+                new ExtraMonsters(),
                 new Rarities(),
                 new RandomTalent(),
                 new TalentShuffler(),

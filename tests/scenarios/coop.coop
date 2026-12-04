@@ -24,9 +24,9 @@ B save 67
 sleep 3
 
 A lootmode instanced
-A host
-A wait code=* timeout=60
-B join $A.code
+A hostlan
+A wait session=Hosting timeout=60
+B joindirect 127.0.0.1
 A wait players=2 timeout=60
 B wait players=2 timeout=60
 
@@ -43,12 +43,12 @@ B expect rando_alraunes contains "$plant@3345,-8262" timeout=30
 # The starting items queued by the reload reach the client's new body.
 B expect inventory bronzeTusk == "weapon_axe_bronzeTusk:1;" timeout=30
 
-# A check by the client grants the client only (instanced loot). This run puts the Flow Cyclone recipe in the bag.
+# A check by the client grants the client only (instanced loot). This run puts the Flow Thunderstorm recipe in the bag.
 B use Container_Bag 1500
 B expect state contains "checked=1" timeout=15
-B expect inventory flow_cyclone contains "recipe_flow_cyclone:1" timeout=10
+B expect inventory flow_thunderstorm contains "recipe_flow_thunderstorm:1" timeout=10
 A expect state contains "checked=0"
-A expect inventory flow_cyclone == none
+A expect inventory flow_thunderstorm == none
 B save 66
 sleep 3
 
@@ -62,8 +62,8 @@ B expect rando_alraunes contains "$plant@6223,-477" timeout=30
 B load 5 66
 B wait world=1 timeout=240
 B expect state contains "rando=none" timeout=10
-B join $A.code
+B joindirect 127.0.0.1
 B expect state contains "rando=4242 checked=1" timeout=180
 B wait world=1 timeout=240
 B expect inventory bronzeTusk == "weapon_axe_bronzeTusk:1;" timeout=10
-B expect inventory flow_cyclone contains "recipe_flow_cyclone:1"
+B expect inventory flow_thunderstorm contains "recipe_flow_thunderstorm:1"

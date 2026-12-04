@@ -7,6 +7,7 @@ using Il2Cpp;
 using Il2CppDrova;
 using Il2CppDrova.InventorySystem;
 using Il2CppDrova.Items;
+using Il2CppDrova.StatusEffects;
 using Il2CppDrova.Utilities.LazyLoading;
 using Il2CppInterop.Runtime;
 using MelonLoader;
@@ -45,10 +46,13 @@ namespace DrovaRandomizer.Systems.World
 
         internal static int Frequency { get; private set; } = Affixes.NormalFrequency;
 
+        internal static bool CursedItems { get; private set; }
+
         void IRandoSystem.Initialize(HarmonyLib.Harmony harmony)
         {
             RarityPatches.Apply(harmony);
             GameEvents.OnEntityDied += EliteDrops.OnEntityDied;
+            GameEvents.OnPlayerKilledActor += _ => EliteCombat.OnPlayerKilled();
             GameEvents.OnEquipmentChanged += (actor, _) => RarityItems.OnEquipEffectsChanged(actor);
             EliteLabels.Initialize();
         }
@@ -78,6 +82,7 @@ namespace DrovaRandomizer.Systems.World
         {
             Seed = seed != null && seed.Options.On(RandoOptions.Rarities) ? seed.Number : null;
             Frequency = seed != null ? seed.Options[RandoOptions.EliteFrequency] : Affixes.NormalFrequency;
+            CursedItems = Seed != null && seed!.Options.On(RandoOptions.CursedItems);
             RollByGuid.Clear();
             RollByBody.Clear();
 #if DEBUG
@@ -112,16 +117,21 @@ namespace DrovaRandomizer.Systems.World
             EliteCombat.Update();
         }
 
-        /// <summary>A rarity variant of a found item, or the item itself for a common roll.</summary>
-        internal static Item Upgrade(Item item)
+        /// <summary>A rarity variant of a found item, or the item itself for a common roll. <paramref name="locationTier"/> as in <see cref="Affixes.RollItemRarity"/>.</summary>
+        internal static Item Upgrade(Item item, int locationTier)
         {
             if (Seed == null)
             {
                 return item;
             }
 
-            int rarity = Affixes.RollItemRarity(LootRandom);
-            string id = Affixes.VariantId(item.ReadableId, rarity, LootRandom.Next(Affixes.Variants));
+            int rarity = Affixes.RollItemRarity(LootRandom, locationTier);
+            Actor? player = Core.Player;
+            if (rarity < Affixes.MaxRarity && player != null && LootRandom.Next(100) < RarityItems.WornBonus(player, Affixes.Fortune))
+            {
+                rarity++;
+            }
+            string id = RarityItems.Cursed(Affixes.VariantId(item.ReadableId, rarity, LootRandom.Next(Affixes.Variants)));
             return rarity > 0 && RarityItems.TryGetVariant(id, out Item? variant) ? variant : item;
         }
 
@@ -142,6 +152,7 @@ namespace DrovaRandomizer.Systems.World
                     actor.GetStats().GetGenericStat(speed).CreateModifier(affix.Speed, ModifiableFloat.Mode.Mult);
                 }
                 actor.transform.localScale *= 1f + ScalePerRarity * affix.Rarity;
+                ApplySpecialStats(actor, affix);
                 actor.GetStats().SetExpOnDead(actor.GetStats().ExpOnDead * Affixes.ExperienceFactor(affix.Rarity));
             }
             catch (Exception e)
@@ -149,6 +160,54 @@ namespace DrovaRandomizer.Systems.World
                 MelonLogger.Error("[Rando rarities] Actor.FinishInit postfix failed: " + e);
             }
         }
+
+        /// <summary>The specials that change what an elite is: unstoppable ones never stagger or root, frenzied ones attack faster, crushing ones stagger harder.</summary>
+        private static void ApplySpecialStats(Actor actor, EnemyAffix affix)
+        {
+            int amount = Affixes.SpecialAmount(affix.Special, affix.Rarity);
+            switch (affix.Special)
+            {
+                case Affixes.Unstoppable:
+                    if (actor.PoiseController != null)
+                    {
+                        actor.PoiseController._hasInfinitePoise = true;
+                    }
+                    StatusEffectHandler? effects = actor.GetStatusEffectHandler();
+                    if (effects != null)
+                    {
+                        effects.SetStunImmune(true);
+                        effects._immuneToRoot = true;
+                    }
+                    break;
+                case Affixes.Frenzied when RarityItems.ActionSpeedStat() is { } speed:
+                    actor.GetStats().GetGenericStat(speed).CreateModifier(amount / 100f, ModifiableFloat.Mode.Add);
+                    break;
+                case Affixes.Crushing:
+                    actor.GetStats().GetGenericStat(GlobalStatsSettings.GetStatContainer().PoiseDmgMult).CreateModifier(amount / 100f, ModifiableFloat.Mode.Add);
+                    break;
+            }
+        }
+
+#if DEBUG
+        /// <summary>
+        /// Gives a loaded creature a special, or none for "none", and rebuilds its body with it. For the test commands, so
+        /// a scenario needs no seed that rolls the special and survives specials added later.
+        /// </summary>
+        internal static void ForceSpecial(LazyActor spawner, string special)
+        {
+            Actor? body = spawner.IsLoaded ? spawner.Actor : null;
+            if (body == null)
+            {
+                throw new InvalidOperationException("not loaded " + spawner._guidstring);
+            }
+
+            // A common creature becomes an uncommon one with nothing else, so it can carry the special.
+            EnemyAffix affix = TryGetElite(body, out EnemyAffix elite) ? elite : new EnemyAffix(1, 1f, 1f, 0, 0, 1f, "");
+            RollByGuid[spawner._guidstring] = affix with { Special = special == "none" ? "" : special };
+            RollByBody.Clear();
+            spawner.Unload();
+        }
+#endif
 
         internal static bool TryGetElite(Actor actor, out EnemyAffix affix)
         {
@@ -173,7 +232,11 @@ namespace DrovaRandomizer.Systems.World
             string id = guid.GuidString;
             if (!RollByGuid.TryGetValue(id, out affix))
             {
-                affix = Affixes.RollWithPack(seed, id, Frequency, PackTable.Neighbours.TryGetValue(id, out string[]? pack) ? pack : null);
+                // An extra creature belongs to its spawner's pack, with its spawner nearest.
+                string[]? pack = ExtraMonsters.TryGetSource(id, out string source)
+                    ? [source, .. PackTable.Neighbours.GetValueOrDefault(source, [])]
+                    : PackTable.Neighbours.GetValueOrDefault(id);
+                affix = Affixes.RollWithPack(seed, id, Frequency, pack);
                 RollByGuid[id] = affix;
             }
             RollByBody[body] = affix;

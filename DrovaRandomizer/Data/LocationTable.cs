@@ -32,9 +32,11 @@ namespace DrovaRandomizer.Data
     /// One location, keyed by the game's own identity: a GuidComponent guid (one per container, however
     /// many items it holds), "traderGuid:itemGuid" ("#unitN" for further stock units), a muggable
     /// NPC's LazyActor guid, a quest's GVarList name, or "kills#N" / "attributes#N" / "talents#N".
-    /// <see cref="Number"/> is the unit or milestone number, 1 for a base location.
+    /// <see cref="Number"/> is the unit or milestone number, 1 for a base location. <see cref="Chapter"/> is the story
+    /// chapter a trader first stocks the slot in, 0 from the start.
     /// </summary>
-    public sealed record LocationDef(string Key, string Name, LocationCategory Category, string Area, Faction Faction, int Number);
+    public sealed record LocationDef(string Key, string Name, LocationCategory Category, string Area, Faction Faction, int Number,
+        int Chapter = 0);
 
     /// <summary>Lookups over the generated rows in LocationTable.g.cs (tools/gen_data.py).</summary>
     public static partial class LocationTable

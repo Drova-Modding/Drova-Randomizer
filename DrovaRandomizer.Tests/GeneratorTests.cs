@@ -49,6 +49,10 @@ namespace DrovaRandomizer.Tests
             carnage[RandoOptions.Muggings] = 1;
             carnage[RandoOptions.Traders] = 1;
             yield return ["carnage", carnage.ToString(), 10];
+
+            RandoOptions areaLoot = RandoOptions.FromPreset("completionist")!;
+            areaLoot[RandoOptions.AreaLoot] = 1;
+            yield return ["area loot", areaLoot.ToString(), 5];
         }
 
         [Theory]
@@ -170,6 +174,48 @@ namespace DrovaRandomizer.Tests
             RandoOptions chaos = RandoOptions.FromPreset("chaos")!;
             Assert.True(chaos.On(RandoOptions.Carnage));
             Assert.Equal(2, chaos[RandoOptions.MonsterShuffle]);
+        }
+
+        [Theory]
+        [InlineData("completionist", true)]
+        [InlineData("minimal", false)]
+        public void AreaLootKeepsStrongGearOutOfEarlyAreas(string preset, bool everyItemFits)
+        {
+            RandoOptions options = RandoOptions.FromPreset(preset)!;
+            options[RandoOptions.AreaLoot] = 1;
+            for (ulong seed = 1; seed <= 5; seed++)
+            {
+                Dictionary<string, string> placement = Generator.Generate(seed, options).Placement;
+                List<(int Gear, int Area)> placed = [.. placement
+                    .Where(p => Location(p.Key).Category != LocationCategory.Trader)
+                    .Select(p => (Generator.GearTier(Item(p.Value)), Generator.LocationTier(Location(p.Key), options)))];
+                List<(int Gear, int Area)> sold = [.. placement
+                    .Where(p => Location(p.Key).Category == LocationCategory.Trader)
+                    .Select(p => (Generator.GearTier(Item(p.Value)), Generator.LocationTier(Location(p.Key), options)))];
+
+                Assert.All(sold, p => Assert.True(Generator.FitsArea(p.Gear, p.Area), "sold " + p.Gear + " in " + p.Area));
+                Assert.True(sold.Count == 0 || sold.Any(p => p.Gear == Affixes.MaxRarity), "no strong gear in later chapters' stock");
+                Assert.Contains(placed, p => p.Gear == Affixes.MaxRarity);
+                Assert.DoesNotContain(placed, p => p.Gear == Affixes.MaxRarity && p.Area == 0);
+                if (everyItemFits)
+                {
+                    Assert.All(placed, p => Assert.True(Generator.FitsArea(p.Gear, p.Area), p.Gear + " in " + p.Area));
+                }
+            }
+        }
+
+        [Fact]
+        public void MoreEnemiesAddMoreTheHigherTheLevel()
+        {
+            string[] guids = [.. MonsterTable.Spawners.Select(spawner => spawner.Guid).Take(400)];
+            int Sum(int level) => guids.Sum(guid => Generator.ExtraEnemies(777, guid, level));
+            Assert.Equal(0, Sum(0));
+            Assert.InRange(Sum(1), 150, 250);
+            Assert.InRange(Sum(2), 740, 860);
+            Assert.All(guids, guid => Assert.InRange(Generator.ExtraEnemies(777, guid, 2), 1, 3));
+            Assert.InRange(Sum(3), 2800, 3200);
+            Assert.All(guids, guid => Assert.InRange(Generator.ExtraEnemies(777, guid, 3), 5, 10));
+            Assert.NotEqual(guids.Select(guid => Generator.ExtraEnemies(777, guid, 3)), guids.Select(guid => Generator.ExtraEnemies(778, guid, 3)));
         }
 
         [Fact]
