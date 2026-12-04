@@ -7,7 +7,10 @@ using Drova_Modding_API.Systems.Items;
 using Il2Cpp;
 using Il2CppCustomFramework.Localization;
 using Il2CppDrova;
+using Il2CppDrova.ABI;
+using Il2CppDrova.ActorActions;
 using Il2CppDrova.Cognition;
+using Il2CppDrova.FlowSystem;
 using Il2CppDrova.Items;
 using Il2CppDrova.Items.Stats;
 using Il2CppInterop.Runtime;
@@ -15,6 +18,7 @@ using MelonLoader;
 using UnityEngine;
 using static Il2CppCustomFramework.Localization.LocalizationDB;
 using Il2CppCollections = Il2CppSystem.Collections.Generic;
+using Object = UnityEngine.Object;
 
 namespace DrovaRandomizer.Systems.World
 {
@@ -50,6 +54,13 @@ namespace DrovaRandomizer.Systems.World
         /// </summary>
         private static readonly HashSet<string> SaveOnlyIds = new(StringComparer.Ordinal);
 
+        /// <summary>Bodies a worn juggernaut item made unstaggerable, by instance id.</summary>
+        private static readonly HashSet<int> UnstaggerableBodies = [];
+
+        /// <summary>Each epic or legendary variant's cursed counterpart. The cursed ids are only handed out under the cursed items option.</summary>
+        private static readonly Dictionary<string, string> CursedByVariant = new(StringComparer.Ordinal);
+        private static readonly HashSet<string> CursedIds = new(StringComparer.Ordinal);
+
         /// <summary>What each body's gear does in a fight, by instance id. An equip change drops the entry.</summary>
         private static readonly Dictionary<int, GearEffects> GearByBody = [];
 
@@ -57,6 +68,9 @@ namespace DrovaRandomizer.Systems.World
         private static readonly HashSet<int> SetBonusBodies = [];
 
         private static bool _locaWritten;
+
+        /// <summary>The attack speed stat. It lives on the action types, not the stat container.</summary>
+        private static GenericStatDesc? _actionSpeedStat;
 
         /// <summary>How many item variants are registered.</summary>
         internal static int VariantCount => AffixById.Count;
@@ -109,6 +123,22 @@ namespace DrovaRandomizer.Systems.World
 
                 int body = actor.GetInstanceID();
                 GearByBody.Remove(body);
+                // A juggernaut item makes its wearer unstaggerable while worn. Elites set this once and never wear one.
+                bool juggernaut = Wears(actor, Affixes.Juggernaut);
+                if (actor.PoiseController != null && (juggernaut || UnstaggerableBodies.Contains(body)))
+                {
+                    actor.PoiseController._hasInfinitePoise = juggernaut;
+                    if (juggernaut)
+                    {
+                        // Infinite poise also stops it refilling, so it starts full.
+                        actor.PoiseController._curValue = actor.PoiseController._maxValue;
+                        UnstaggerableBodies.Add(body);
+                    }
+                    else
+                    {
+                        UnstaggerableBodies.Remove(body);
+                    }
+                }
                 if (SetOfPiece.Count == 0 || actor.GetStats() == null)
                 {
                     return;
@@ -194,22 +224,62 @@ namespace DrovaRandomizer.Systems.World
             }
 
             List<ItemAffix> armour = [];
+            List<ItemAffix> cursed = [];
+            List<ItemAffix> weapons = [];
+            // A two-handed weapon sits in both hand slots, and counts once.
+            HashSet<int> counted = [];
             Actor.EquipmentModule? equipment = actor.GetEquipmentModule();
             Il2CppCollections.List<ActorEquipSlot>? slots = equipment != null ? equipment.AllItemSlotsRef : null;
             for (int i = 0; slots != null && i < slots.Count; i++)
             {
                 Item? worn = slots[i].IsInActiveSet() ? slots[i].GetItemOnSlot() : null;
-                if (worn != null && worn.Category.MainCategory == ItemMainCategory.Armor
-                    && AffixById.TryGetValue(worn.ReadableId, out ItemAffix affix) && (affix.Proc != "" || affix.Bonus == Affixes.Thorns))
+                if (worn == null || !counted.Add(worn.GetInstanceID()) || !AffixById.TryGetValue(worn.ReadableId, out ItemAffix affix))
+                {
+                    continue;
+                }
+                if (affix.Curse != "")
+                {
+                    cursed.Add(affix);
+                }
+                if (worn.Category.MainCategory == ItemMainCategory.Weapon)
+                {
+                    weapons.Add(affix);
+                }
+                if (worn.Category.MainCategory == ItemMainCategory.Armor
+                    && (affix.Proc != "" || affix.Bonus is Affixes.Thorns or Affixes.GoldFind or Affixes.Fortune or Affixes.Focus or Affixes.SecondWind))
                 {
                     armour.Add(affix);
                 }
             }
 
             int[] pieces = SetOfPiece.Count > 0 ? WornSetPieces(actor) : new int[Affixes.Sets.Length];
-            gear = new GearEffects(SetBonus(pieces, Affixes.Leech), SetBonus(pieces, Affixes.Thorns), [.. armour]);
+            gear = new GearEffects(SetBonus(pieces, Affixes.Leech), SetBonus(pieces, Affixes.Thorns), [.. armour], [.. cursed], [.. weapons]);
             GearByBody[body] = gear;
             return gear;
+        }
+
+        /// <summary>The worn armour's bonus of one kind that <see cref="GearOf"/> keeps, summed.</summary>
+        internal static int WornBonus(Actor actor, string bonus)
+        {
+            return GearOf(actor).Armour.Where(affix => affix.Bonus == bonus).Sum(affix => affix.BonusAmount);
+        }
+
+        /// <summary>The held rarity weapons' bonus of one kind, summed.</summary>
+        internal static int WornWeaponBonus(Actor actor, string bonus)
+        {
+            return GearOf(actor).Weapons.Where(affix => affix.Bonus == bonus).Sum(affix => affix.BonusAmount);
+        }
+
+        /// <summary>Whether the actor wears a cursed item with this power or price.</summary>
+        internal static bool Wears(Actor actor, string curseOrPrice)
+        {
+            return GearOf(actor).Cursed.Any(affix => affix.Curse == curseOrPrice || affix.Price == curseOrPrice);
+        }
+
+        /// <summary>The worth of a curse power the actor wears, summed, or 0.</summary>
+        internal static int CursePower(Actor actor, string curse)
+        {
+            return GearOf(actor).Cursed.Where(affix => affix.Curse == curse).Sum(affix => Affixes.CurseAmount(curse, affix.Rarity));
         }
 
         /// <summary>The set bonus of one kind for these worn piece counts, summed over the sets.</summary>
@@ -219,7 +289,7 @@ namespace DrovaRandomizer.Systems.World
                 .Sum(set => Affixes.SetBonuses(Affixes.Sets[set], worn[set]).Where(active => active.Bonus == bonus).Sum(active => active.Amount));
         }
 
-        /// <summary>A stat modification for an attribute or crit bonus, or null for any other bonus.</summary>
+        /// <summary>A stat modification for an attribute, crit, resistance, stamina, speed, conversion or ammo bonus, or null for any other bonus.</summary>
         private static GenericStatModification? StatModification(StatContainer stats, string bonus, int amount)
         {
             GenericStatDesc? stat = bonus switch
@@ -228,6 +298,17 @@ namespace DrovaRandomizer.Systems.World
                 Affixes.Dexterity => stats.DexStat,
                 Affixes.Mind => stats.MindStat,
                 Affixes.Crit => stats.CritChanceStat,
+                Affixes.Armour => stats.PhysicalResistanceStat,
+                Affixes.Warding => stats.MagicalResistanceStat,
+                Affixes.Endurance => stats.StaminaGainStat,
+                Affixes.Swiftness => stats.MoveSpeedStat,
+                Affixes.Haste => ActionSpeedStat(),
+                Affixes.Conversion => stats.PhysToMagicConversionStat,
+                Affixes.Quiver => stats.AmmoChanceStat,
+                Affixes.Staggering => stats.PoiseDmgMult,
+                Affixes.Vigour => stats.StaminaRegStat,
+                Affixes.Ease => stats.StaminaCostValue,
+                Affixes.Steadfastness => stats.PoiseReceiveFactor,
                 _ => null,
             };
             if (stat == null)
@@ -236,9 +317,115 @@ namespace DrovaRandomizer.Systems.World
             }
 
             GenericStatModification modification = new() { StatDesc = stat, Mode = ModifiableFloat.Mode.Add };
-            // Crit chance is a fraction, the bonus amount percent points.
-            modification._valueProp = bonus == Affixes.Crit ? amount / 100f : amount;
+            // These stats are fractions or factors of 1, their bonus amounts percent. Ammo chance is the chance to use one.
+            modification._valueProp = bonus switch
+            {
+                Affixes.Quiver or Affixes.Ease or Affixes.Steadfastness => -amount / 100f,
+                Affixes.Crit or Affixes.Swiftness or Affixes.Haste or Affixes.Conversion or Affixes.Staggering or Affixes.Vigour => amount / 100f,
+                _ => amount,
+            };
             return modification;
+        }
+
+        /// <summary>The attack speed stat from the loaded action types, or null before one is loaded.</summary>
+        internal static GenericStatDesc? ActionSpeedStat()
+        {
+            if (_actionSpeedStat != null)
+            {
+                return _actionSpeedStat;
+            }
+            foreach (Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<AA_ActionType>()))
+            {
+                _actionSpeedStat = found.Cast<AA_ActionType>().ActionSpeedStat;
+                if (_actionSpeedStat != null)
+                {
+                    break;
+                }
+            }
+            return _actionSpeedStat;
+        }
+
+        /// <summary>
+        /// Focus adds its share to the passive flow a frame gained while rising to the resting point. The game's flow
+        /// regeneration stat would also drain flow above that point faster.
+        /// </summary>
+        internal static void OnFlowUpdated(FlowBhvr_PassiveRegeneration regeneration, float before)
+        {
+            try
+            {
+                FlowController? flow = regeneration._flow;
+                float rise = flow != null ? flow.GetCurrentFlow() - before : 0f;
+                if (flow == null || rise <= 0f || regeneration._flowChangeType != EFlowChangeType.NeutralTendency)
+                {
+                    return;
+                }
+
+                Actor? actor = regeneration.GetActor();
+                int focus = actor != null ? WornBonus(actor, Affixes.Focus) : 0;
+                float extra = Math.Min(rise * focus / 100f, regeneration.OrientationPoint - flow.GetCurrentFlow());
+                if (extra > 0f)
+                {
+                    // A tendency change, so the game does not pause the drift as it does after other flow changes.
+                    flow.ChangeFlow(new FlowDeltaArgs(extra, EFlowChangeType.NeutralTendency, null, false));
+                }
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("[Rando rarities] flow tendency failed: " + e);
+            }
+        }
+
+        /// <summary>A volley weapon's shot that is being fired, until its first projectile spawned.</summary>
+        private static AA_Trigger_AimedAbility? _volley;
+
+        /// <summary>Angles of a volley's extra projectiles to the aimed one, in degrees.</summary>
+        private static readonly float[] VolleyAngles = [12f, -12f];
+
+        /// <summary>The player starts a shot: remembered when the held weapon fires volleys.</summary>
+        internal static void OnShotStarting(AA_Trigger_AimedAbility trigger)
+        {
+            Actor? player = Core.Player;
+            _volley = player != null && trigger.GetActor() == player && Wears(player, Affixes.Volley) ? trigger : null;
+        }
+
+        internal static void OnShotDone()
+        {
+            _volley = null;
+        }
+
+        /// <summary>
+        /// The first projectile of a volley shot spawned: two more fly beside it, through the shot's own callback so its hits
+        /// count as the weapon's, and with the ammunition's effects. The shot takes its ammunition once.
+        /// </summary>
+        internal static void OnAbilitySpawned(ABI_Ability ability, Entity owner, Vector2 spawnPos, Vector2 targetPos, Vector2 direction, AA_ABase actorAction,
+            Il2CppSystem.Action<ABI_InstanceInfo> callback, Entity targetActor, ABI_Ability originAbility)
+        {
+            AA_Trigger_AimedAbility? shot = _volley;
+            // Cleared first, so the extra projectiles and the game's own second shot spawn no further ones.
+            _volley = null;
+            if (shot == null)
+            {
+                return;
+            }
+
+            try
+            {
+                foreach (float angle in VolleyAngles)
+                {
+                    Vector2 turned = Quaternion.Euler(0f, 0f, angle) * (Vector3)direction;
+                    Vector2 aim = spawnPos + (Vector2)(Quaternion.Euler(0f, 0f, angle) * (Vector3)(targetPos - spawnPos));
+                    ABI_Controller extra = ability.SpawnAbility(owner, spawnPos, aim, turned, actorAction, callback, targetActor, originAbility);
+                    if (extra != null && shot._usedAmmo != null)
+                    {
+                        shot._usedAmmo.ApplyPostEffects(extra);
+                    }
+                }
+                EliteCombat.LogVolley(owner);
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Error("[Rando rarities] volley failed: " + e);
+            }
         }
 
         /// <summary>The tooltip's and the weapon-scaled spells' base damage of a weapon variant.</summary>
@@ -276,6 +463,20 @@ namespace DrovaRandomizer.Systems.World
             }
         }
 
+        /// <summary>Sets a variant's required power from its base item's, so reapplying never drifts.</summary>
+        private static void RollRequiredPower(string id, Item item, Item baseItem)
+        {
+            for (int i = 0; i < item._itemBehaviours.Count && i < baseItem._itemBehaviours.Count; i++)
+            {
+                ItemBhvr_Condition_FightingStrength? condition = item._itemBehaviours[i].TryCast<ItemBhvr_Condition_FightingStrength>();
+                ItemBhvr_Condition_FightingStrength? baseCondition = baseItem._itemBehaviours[i].TryCast<ItemBhvr_Condition_FightingStrength>();
+                if (condition != null && baseCondition != null)
+                {
+                    condition.SetCombatStrength(Affixes.RequiredPower(id, baseCondition.RequiredFightingStrength));
+                }
+            }
+        }
+
         private static void ScaleModifications(GenericStatModificationSet? set, GenericStatModificationSet? baseSet, float power)
         {
             Il2CppCollections.List<GenericStatModification>? values = set != null ? set._modifications : null;
@@ -303,21 +504,30 @@ namespace DrovaRandomizer.Systems.World
 
         /// <summary>
         /// A unique for some legendary drops, else a variant of the rarity. Either has a value tier within one of the elite's
-        /// when there is one, so weak legendaries never drop the uniques of strong items.
+        /// when there is one, so weak legendaries never drop the uniques of strong items. A unique already in
+        /// <paramref name="dropped"/> is not picked again.
         /// </summary>
-        internal static Item? PickDrop(int rarity, int tier)
+        internal static Item? PickDrop(int rarity, int tier, IReadOnlyCollection<Item>? dropped = null)
         {
             List<string> pool = rarity == Affixes.MaxRarity && Affixes.RollUnique(Rarities.LootRandom)
-                ? UniqueIds.Where(id => Math.Abs(TierById[id] - tier) <= 1).ToList()
+                ? UniqueIds.Where(id => Math.Abs(TierById[id] - tier) <= 1 && (dropped == null || dropped.All(item => item.ReadableId != id))).ToList()
                 : [];
             if (pool.Count == 0)
             {
                 List<string> ofRarity = AffixById.Where(variant => variant.Value.Rarity == rarity && !SaveOnlyIds.Contains(variant.Key)
-                    && !UniqueIds.Contains(variant.Key) && !SetOfPiece.ContainsKey(variant.Key)).Select(variant => variant.Key).ToList();
+                    && !UniqueIds.Contains(variant.Key) && !SetOfPiece.ContainsKey(variant.Key) && !CursedIds.Contains(variant.Key))
+                    .Select(variant => variant.Key).ToList();
                 pool = ofRarity.Where(id => Math.Abs(TierById[id] - tier) <= 1).ToList();
                 pool = pool.Count > 0 ? pool : ofRarity;
             }
-            return pool.Count > 0 && CustomItemSystem.Items.TryGetValue(pool[Rarities.LootRandom.Next(pool.Count)], out Item? drop) ? drop : null;
+            string? id = pool.Count > 0 ? Cursed(pool[Rarities.LootRandom.Next(pool.Count)]) : null;
+            return id != null && CustomItemSystem.Items.TryGetValue(id, out Item? drop) ? drop : null;
+        }
+
+        /// <summary>Under the cursed items option, by chance the cursed counterpart of an epic or legendary variant, else the variant.</summary>
+        internal static string Cursed(string id)
+        {
+            return Rarities.CursedItems && CursedByVariant.TryGetValue(id, out string? cursed) && Rarities.LootRandom.Next(100) < Affixes.CurseChance ? cursed : id;
         }
 
         /// <summary>
@@ -336,6 +546,8 @@ namespace DrovaRandomizer.Systems.World
             GearByBody.Clear();
             SetBonusBodies.Clear();
             SaveOnlyIds.Clear();
+            CursedByVariant.Clear();
+            CursedIds.Clear();
             TierById.Clear();
             UniqueIds.Clear();
             List<CustomItemDefinition> definitions = [];
@@ -376,7 +588,7 @@ namespace DrovaRandomizer.Systems.World
                     BuyValue = item.BuyValue * priceFactor,
                     SellValue = item.SellValue * priceFactor,
                 });
-                description ??= affix.Proc != "" || affix.Bonus != "" ? Describe(affix, weapon) : null;
+                description ??= affix.Proc != "" || affix.Bonus != "" || affix.Curse != "" ? Describe(affix, weapon) : null;
                 if (name != null)
                 {
                     named.Add(id);
@@ -412,6 +624,21 @@ namespace DrovaRandomizer.Systems.World
                             SaveOnlyIds.Add(id);
                         }
                         Add(item, id, affix, 1 + rarity, baseName != null ? Affixes.VariantName(affix, baseName) : null);
+                        if (rarity >= Affixes.CursedMinRarity)
+                        {
+                            CursedByVariant[id] = Affixes.CursedId(item.ReadableId, rarity);
+                        }
+                    }
+                    if (rarity >= Affixes.CursedMinRarity)
+                    {
+                        string cursedId = Affixes.CursedId(item.ReadableId, rarity);
+                        ItemAffix cursed = Affixes.RollCursed(cursedId, rarity, item.Category.MainCategory == ItemMainCategory.Weapon);
+                        CursedIds.Add(cursedId);
+                        if (rarity <= (int)item.Rarity)
+                        {
+                            SaveOnlyIds.Add(cursedId);
+                        }
+                        Add(item, cursedId, cursed, 2 + rarity, baseName != null ? Affixes.VariantName(cursed, baseName) : null);
                     }
                 }
             }
@@ -480,6 +707,10 @@ namespace DrovaRandomizer.Systems.World
                     {
                         ScaleArmourStats(item, item._copyLocaItem, variant.Value.Power);
                     }
+                    if (item._copyLocaItem != null)
+                    {
+                        RollRequiredPower(variant.Key, item, item._copyLocaItem);
+                    }
                     ApplyBonus(item, variant.Value);
                     if (SetOfPiece.TryGetValue(variant.Key, out int pieceSet))
                     {
@@ -516,10 +747,13 @@ namespace DrovaRandomizer.Systems.World
 
         private static string Describe(ItemAffix affix, bool weapon)
         {
-            string proc = affix.Proc == "" ? ""
-                : MathF.Round(Affixes.ProcChance * 100f) + "% chance " + (weapon ? "on hit" : "when hit") + ": " + ProcEffect(affix.Proc) + ".";
+            string trigger = affix.Curse == Affixes.Overload ? "Every hit"
+                : MathF.Round(Affixes.ItemProcChance(affix.Rarity) * 100f) + "% chance " + (weapon || affix.OnAttack ? "on hit" : "when hit");
+            string proc = affix.Proc == "" ? "" : trigger + ": " + ProcEffect(affix.Proc) + ".";
             string bonus = affix.Bonus == "" ? "" : Affixes.BonusText(affix.Bonus, affix.BonusAmount);
-            return (proc + " " + bonus).Trim();
+            string curse = affix.Curse == "" ? "" : Affixes.CurseText(affix.Curse, Affixes.CurseAmount(affix.Curse, affix.Rarity));
+            string price = affix.Price == "" ? "" : "<color=#C04040>" + Affixes.PriceText(affix.Price) + "</color>";
+            return string.Join(" ", new[] { proc, bonus, curse, price }.Where(part => part != ""));
         }
 
         /// <summary>
@@ -543,20 +777,32 @@ namespace DrovaRandomizer.Systems.World
         /// </summary>
         private static void ApplyBonus(Item item, ItemAffix affix)
         {
-            if (affix.Bonus == Affixes.Vitality)
+            int health = (affix.Bonus == Affixes.Vitality ? affix.BonusAmount : 0) - (affix.Price == Affixes.Withering ? Affixes.PriceAmount(affix.Price) : 0);
+            if (health != 0)
             {
-                OwnBonus<ItemBhvr_EquipEffect_MaxHealth>(item)._maxHealth = affix.BonusAmount;
-                return;
+                OwnBonus<ItemBhvr_EquipEffect_MaxHealth>(item)._maxHealth = health;
             }
 
-            GenericStatModification? modification = StatModification(GlobalStatsSettings.GetStatContainer(), affix.Bonus, affix.BonusAmount);
-            if (modification == null)
+            // A price that weakens a stat is the bonus of that stat turned around.
+            StatContainer stats = GlobalStatsSettings.GetStatContainer();
+            string priced = affix.Price switch
+            {
+                Affixes.Leaden => Affixes.Swiftness,
+                Affixes.Sluggish => Affixes.Haste,
+                Affixes.Winded => Affixes.Ease,
+                _ => "",
+            };
+            List<GenericStatModification> modifications = new[]
+            {
+                StatModification(stats, affix.Bonus, affix.BonusAmount), StatModification(stats, priced, -Affixes.PriceAmount(affix.Price)),
+            }.OfType<GenericStatModification>().ToList();
+            if (modifications.Count == 0)
             {
                 return;
             }
 
             GenericStatModificationSet set = new();
-            set._modifications.Add(modification);
+            modifications.ForEach(set._modifications.Add);
             ItemBhvr_EquipEffect_StatModification behaviour = OwnBonus<ItemBhvr_EquipEffect_StatModification>(item);
             behaviour._equipModifications = set;
             behaviour._equipNPCModifications = new GenericStatModificationSet();
@@ -613,7 +859,11 @@ namespace DrovaRandomizer.Systems.World
             };
         }
 
-        /// <summary>A body's set leech and thorns in percent, and the modifiers of its rarity armour with a hit effect or thorns.</summary>
-        internal readonly record struct GearEffects(int SetLeech, int SetThorns, ItemAffix[] Armour);
+        /// <summary>A body's set leech and thorns in percent, and the modifiers of its rarity armour with a hit effect, thorns, gold find, fortune or focus.</summary>
+        /// <summary>
+        /// <c>Armour</c> holds the worn armour with a proc or a bonus that works in a fight, <c>Cursed</c> every worn cursed item
+        /// and <c>Weapons</c> the held rarity weapons.
+        /// </summary>
+        internal readonly record struct GearEffects(int SetLeech, int SetThorns, ItemAffix[] Armour, ItemAffix[] Cursed, ItemAffix[] Weapons);
     }
 }

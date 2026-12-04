@@ -58,6 +58,9 @@ namespace DrovaRandomizer.Systems.Generation
         public const string RandomLearning = "random_learning";
         public const string Rarities = "rarities";
         public const string EliteFrequency = "elite_frequency";
+        public const string AreaLoot = "area_loot";
+        public const string CursedItems = "cursed_items";
+        public const string MoreEnemies = "more_enemies";
 
         /// <summary>
         /// Every option in display and storage order. Append new options at the end and never remove or
@@ -99,6 +102,9 @@ namespace DrovaRandomizer.Systems.Generation
             new(RandomLearning, "Random talent at teachers", 0, 0, 1),
             new(Rarities, "Item rarities and elite enemies", 0, 0, 1),
             new(EliteFrequency, "Elite frequency", Affixes.NormalFrequency, 0, 3, ["Low", "Normal", "High", "Hell"]),
+            new(AreaLoot, "Better loot in later areas", 0, 0, 1),
+            new(CursedItems, "Cursed items", 0, 0, 1),
+            new(MoreEnemies, "More enemies", 0, 0, 3, ["Off", "More", "Many", "Crazy"]),
         ];
 
         private static readonly string[] Completionist =

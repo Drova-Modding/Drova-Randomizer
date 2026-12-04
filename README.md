@@ -28,17 +28,35 @@ the same run.
   armour, magic resistance or speed, or an effect on their hits (some poison on every hit). They are a bit larger,
   give two to five times the experience, and once you fight them show their traits above them in their rarity's colour
   (Tough, Swift, Venomous, ...); legendary elites carry a name of their own. Some elites have a special trait: Vampiric,
-  Thorned, Volatile (bursts when it dies), Jailer (roots you), Summoner or Regenerating. **Elite frequency** sets how
+  Thorned, Volatile (bursts when it dies), Jailer (roots you), Summoner, Regenerating, Brood (releases a pack when it
+  dies), Plaguebearer (hitting it can poison you), Enraged (hits harder when nearly dead), Undying (survives one killing
+  blow), Unstoppable (cannot be staggered or rooted), Exhausting (its hits drain stamina), Siphoning (its hits drain
+  flow), Frenzied (attacks faster), Crushing (staggers harder) or Blighting (its hits weaken your healing). **Elite frequency** sets how
   many there are, from Low to Hell. Options > Modding hides these names or changes their size. Elite humans wear and
   wield gear of their rarity. Weapons and armour you find can be a rarity above their own, up to legendary: stronger,
-  as their tooltip shows, and from rare upwards with a chance to poison, cause bleeding or cast one of the game's
-  attack, summoning or battle cry spells on a hit. Most also carry a bonus (life leech, thorns, an attribute, maximum
-  health or critical hit chance) and are named after what they do. Killed elites drop gold and sometimes items that
+  as their tooltip shows, and from rare upwards with a chance (higher the rarer the item) to poison, cause bleeding or
+  cast one of the game's attack, summoning or battle cry spells on a hit. Armour does so when you are hit or on your
+  own hits. A variant needs a little more or less power than its base item. Most also carry a bonus (life leech, thorns, an attribute, maximum
+  health, critical hit chance, damage against elites, attack speed, critical damage, magic damage, ammunition saving,
+  armour, magic resistance, stamina, movement speed, flow regeneration, more elite gold, a chance at rarer finds,
+  stagger damage, damage against weakened enemies, healing on kills, stamina regeneration and costs, stagger
+  resistance or surviving a killing blow) and are named after what they do. Killed elites drop gold and sometimes items that
   suit their strength. Strong legendary elites can drop one of eight unique items. Every epic or legendary elite also
   drops a missing piece of one of three item sets, whose tooltips show how many pieces you wear. Epic and legendary
   creatures lead the common ones of their kind around them as minions. The variants are custom items in
   `Mods/Modding_API/Items/DrovaRandomizer_rarities.json`. Delete that file after removing the mod and saves fall back
   to the normal items.
+- **Better loot in later areas** keeps strong gear out of the early areas and makes found items rarer the further
+  you get. The Red Tower gives only legendaries. Shops follow it too, and stock a trader only gets in a later chapter
+  can be strong.
+- **Cursed items**: some epic and legendary items you find or elites drop are cursed. A cursed item has a power far
+  beyond its rarity, such as double damage, hits that strike twice or arc to nearby enemies, three arrows per shot,
+  healing and speed on kills, a spell on every hit, immunity to staggering or surviving a killing blow, and a price in
+  red, such as taking more damage, less health, weaker healing, slower movement or attacks, costlier stamina, hits
+  that cost health or elites hitting harder. Take it off to lose both.
+- **More enemies** adds creatures beside the ordinary monster spawners: More (one at every other spawner), Many (one
+  to three at each) or Crazy (five to ten at each). They are the same on every load and for every co-op player, and
+  the ones you kill stay dead.
 
 **Co-op** (with the co-op mod): everyone plays the host's run. Your own run comes back when you leave. All players
 need the same randomizer version. With shared loot on, a location one player loots or buys from is done for

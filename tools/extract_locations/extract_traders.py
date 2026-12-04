@@ -521,7 +521,8 @@ def main():
                 # total the player can ever buy, which is what per-unit locations count against.
                 out[key]["amount"] += amount
                 if chapter < lowest_chapter.get(key, 1 << 30):
-                    lowest_chapter[key] = chapter   # keep lowest chapter (record only)
+                    lowest_chapter[key] = chapter
+                    out[key]["chapter"] = chapter
                 continue
             lowest_chapter[key] = chapter
             out[key] = {
@@ -532,6 +533,7 @@ def main():
                 "area": area_disp,
                 "faction": faction,
                 "amount": amount,
+                "chapter": chapter,
             }
 
     out = {k: out[k] for k in sorted(out)}

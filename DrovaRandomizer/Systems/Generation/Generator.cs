@@ -61,6 +61,22 @@ namespace DrovaRandomizer.Systems.Generation
             { "mandragora", RandoOptions.MandragoraSupply },
         };
 
+        /// <summary>
+        /// Loot tier of an area for the area loot option, in story order. Areas not listed, and quests and muggings
+        /// without an area, count as the middle tier. The Red Tower is the one-way final area.
+        /// </summary>
+        private static readonly Dictionary<string, int> AreaTiers = new(StringComparer.Ordinal)
+        {
+            { "The Old World", 0 }, { "Floodplain Forest", 0 }, { "Knoll in the Floodplain Forest", 0 },
+            { "Entrance to Nemeton", 0 }, { "Nemeton", 0 }, { "Ruins", 0 }, { "Tavern", 0 },
+            { "Coniferous Forest", 1 }, { "Cave", 1 }, { "The Pit", 1 }, { "Knawd Moor", 1 },
+            { "Red Moor", 2 }, { "Forest Primeval", 2 }, { "Forest Primeval Town", 2 }, { "Heath", 2 },
+            { "Morbid Moor", 3 }, { "Library", 3 }, { "Riverbed", 3 },
+            { "Red Tower", Affixes.MaxRarity },
+        };
+
+        private static Dictionary<string, int>? _gearTiers;
+
         private static string? _dataHash;
 
         /// <summary>
@@ -374,6 +390,61 @@ namespace DrovaRandomizer.Systems.Generation
             return (Math.Max(1, (tableAmount + 1) / 2), tableAmount + tableAmount / 2);
         }
 
+        /// <summary>
+        /// A location's loot tier, 0 to <see cref="Affixes.MaxRarity"/>: its area's, or for a milestone one tier per
+        /// 100 kills, 15 attribute points or 3 talents. A trader slot stocked only from a later chapter counts as late as
+        /// that chapter, chapter 4 as tier 3.
+        /// </summary>
+        public static int LocationTier(LocationDef location, RandoOptions options)
+        {
+            int area = location.Area.StartsWith("Wilds ", StringComparison.Ordinal) ? 1 : AreaTiers.GetValueOrDefault(location.Area, 2);
+            return location.Category switch
+            {
+                LocationCategory.Kills => Math.Min(3, location.Number * options[RandoOptions.KillInterval] / 100),
+                LocationCategory.Attributes => Math.Min(3, location.Number * options[RandoOptions.AttributeInterval] / 15),
+                LocationCategory.Talents => Math.Min(3, location.Number / 3),
+                LocationCategory.Trader => Math.Max(area, Math.Min(3, location.Chapter)),
+                _ => area,
+            };
+        }
+
+        /// <summary>
+        /// Extra creatures beside a monster spawner under the more enemies option: one at every other spawner with More, one
+        /// to three with Many and five to ten with Crazy. The same for a seed and spawner on every load and machine.
+        /// </summary>
+        public static int ExtraEnemies(ulong seed, string guid, int level)
+        {
+            SeededRandom random = new(seed ^ Fnv("extras" + guid));
+            return level switch
+            {
+                1 => random.Next(2),
+                2 => random.Next(1, 4),
+                3 => random.Next(5, 11),
+                _ => 0,
+            };
+        }
+
+        /// <summary>Fifth of the price range a useful item falls in, 0 to 4. Everything else is 0.</summary>
+        internal static int GearTier(ItemDef item)
+        {
+            if (_gearTiers == null)
+            {
+                List<ItemDef> byValue = [.. ItemTable.All.Where(def => def.Tier == Tier.Useful && def.Kind == GrantKind.Item).OrderBy(def => def.Buy)];
+                _gearTiers = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (int i = 0; i < byValue.Count; i++)
+                {
+                    _gearTiers[byValue[i].Id] = i * (Affixes.MaxRarity + 1) / byValue.Count;
+                }
+            }
+            return _gearTiers.GetValueOrDefault(item.Id);
+        }
+
+        /// <summary>True when the area loot option lets an item of this gear tier lie at a location of this tier.</summary>
+        internal static bool FitsArea(int gearTier, int locationTier)
+        {
+            return gearTier - 1 <= locationTier;
+        }
+
         /// <summary>Bulk draw weight: how often vanilla hands the item out, 0 for anything that must not repeat.</summary>
         internal static float RepeatWeight(ItemDef item)
         {
@@ -474,32 +545,52 @@ namespace DrovaRandomizer.Systems.Generation
             }
 
             random.Shuffle(rest);
+            bool areaLoot = options.On(RandoOptions.AreaLoot);
+            int shopCount = shops.Count;
             List<ItemDef> leftover = [];
-            int shop = 0;
             foreach (ItemDef item in rest)
             {
-                if (shop < shops.Count && item.Sellable)
-                {
-                    result.Placement[shops[shop++].Key] = item.Id;
-                }
-                else
+                // Under area loot an item goes to the first shuffled shop slot late enough for it.
+                int index = !item.Sellable || shops.Count == 0 ? -1
+                    : areaLoot ? shops.FindIndex(slot => FitsArea(GearTier(item), LocationTier(slot, options))) : 0;
+                if (index < 0)
                 {
                     leftover.Add(item);
+                    continue;
                 }
+                result.Placement[shops[index].Key] = item.Id;
+                shops.RemoveAt(index);
             }
-            if (shop < shops.Count)
+            if (shops.Count > 0)
             {
-                throw new InvalidOperationException("The pool holds " + shop + " sellable items for " + shops.Count
-                    + " shop slots. Enable more location types.");
+                throw new InvalidOperationException("The pool holds " + (shopCount - shops.Count) + " sellable items for "
+                    + shopCount + " shop slots. Enable more location types.");
             }
             if (leftover.Count != open.Count)
             {
-                throw new InvalidOperationException("Pool of " + (rest.Count + result.Placement.Count - shop) + " items for "
+                throw new InvalidOperationException("Pool of " + (rest.Count + result.Placement.Count - shopCount) + " items for "
                     + locations.Count + " locations.");
             }
-            for (int i = 0; i < open.Count; i++)
+            if (!options.On(RandoOptions.AreaLoot))
             {
-                result.Placement[open[i].Key] = leftover[i].Id;
+                for (int i = 0; i < open.Count; i++)
+                {
+                    result.Placement[open[i].Key] = leftover[i].Id;
+                }
+                return;
+            }
+
+            // Strongest gear first, each to the first shuffled location late enough for it, else to the latest one left.
+            foreach (ItemDef item in leftover.OrderByDescending(GearTier))
+            {
+                int gearTier = GearTier(item);
+                int index = open.FindIndex(location => FitsArea(gearTier, LocationTier(location, options)));
+                if (index < 0)
+                {
+                    index = open.IndexOf(open.MaxBy(location => LocationTier(location, options))!);
+                }
+                result.Placement[open[index].Key] = item.Id;
+                open.RemoveAt(index);
             }
         }
 

@@ -3,7 +3,7 @@ using Il2CppDrova.Utilities.LazyLoading;
 
 namespace DrovaRandomizer.Systems.World.Patches
 {
-    /// <summary>The spawner hook of <see cref="MonsterShuffler"/>.</summary>
+    /// <summary>The spawner hook of <see cref="MonsterShuffler"/> and <see cref="ExtraMonsters"/>.</summary>
     internal static class MonsterPatches
     {
         internal static void Apply(HarmonyLib.Harmony harmony)
@@ -14,6 +14,7 @@ namespace DrovaRandomizer.Systems.World.Patches
         private static void AwakePostfix(LazyActor __instance)
         {
             MonsterShuffler.OnAwake(__instance);
+            ExtraMonsters.OnAwake(__instance);
         }
     }
 }

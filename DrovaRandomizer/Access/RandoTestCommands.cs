@@ -12,7 +12,10 @@ using Drova_Modding_API.Systems.Talents;
 using Drova_Modding_API.Systems.Testing;
 using Il2Cpp;
 using Il2CppDrova;
+using Il2CppDrova.ActorActions;
 using Il2CppDrova.Brawl.Modules;
+using Il2CppDrova.FlowSystem;
+using Il2CppDrova.GlobalVarSystem;
 using Il2CppDrova.GUI;
 using Il2CppDrova.GUI.LearnGUI;
 using Il2CppDrova.InteractionSystem;
@@ -109,8 +112,31 @@ namespace DrovaRandomizer.Access
                 Vector2 spot = new(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
                 PickupSprites.Pickup? near = PickupSprites.Pickups.Values.FirstOrDefault(p => p.Visual
                     && Vector2.Distance(p.Visual.transform.position, spot) < 40f);
-                return near == null ? "none" : near.Visual.sprite == near.Vanilla ? "vanilla" : "icon " + near.Visual.sprite.name;
+                return near == null ? "none" : near.Visual.sprite == near.Vanilla ? "vanilla" : "icon " + near.Visual.sprite.name
+                    + " size=" + (near.Visual.sprite.bounds.size.x * Math.Abs(near.Visual.transform.lossyScale.x)).ToString("F0", CultureInfo.InvariantCulture)
+                    + " vanilla=" + (near.Vanilla.bounds.size.x * Math.Abs(near.Visual.transform.lossyScale.x / (near.Visual.transform.localScale.x / near.Scale.x))).ToString("F0", CultureInfo.InvariantCulture);
             });
+            // "rando_iconsize <item id> ...": each item icon's pixel size, pixels per unit and world size.
+            TestAgent.RegisterCommand("rando_iconsize", ids => string.Join(",", ids.Trim().Split(' ').Select(id =>
+            {
+                Sprite icon = ProviderAccess.ItemDatabase!.GetItemByReadableId(id).Icon;
+                return id + ":" + icon.rect.width + "x" + icon.rect.height + "@" + icon.pixelsPerUnit + "=" + icon.bounds.size.x.ToString("F1", CultureInfo.InvariantCulture)
+                    + "x" + icon.bounds.size.y.ToString("F1", CultureInfo.InvariantCulture);
+            })));
+            // "rando_pickups [shrunk|oversized]": the started pickups counted by vanilla sprite world size x shown size, as width:count, or
+            // where the icons stand that were shrunk to a smaller vanilla sprite, nearest first, or with "oversized" how many
+            // icons show larger than the vanilla sprite they replace, by their longer side.
+            TestAgent.RegisterCommand("rando_pickups", mode => mode.Trim() == "oversized"
+                ? PickupSprites.Pickups.Values.Count(pickup => pickup.Visual && PickupSprites.Size(pickup.Visual.sprite) * pickup.Visual.transform.localScale.x / pickup.Scale.x
+                    > PickupSprites.Size(pickup.Vanilla) + 0.5f).ToString(CultureInfo.InvariantCulture)
+                : mode.Trim() == "shrunk"
+                ? string.Join(";", PickupSprites.Pickups.Values.Where(pickup => pickup.Visual && pickup.Visual.transform.localScale.x != pickup.Scale.x)
+                    .Select(pickup => (Vector2)pickup.Visual.transform.position).OrderBy(at => Vector2.Distance(at, Player.GetCenterPosition())).Take(3)
+                    .Select(at => at.x.ToString("F0", CultureInfo.InvariantCulture) + "," + at.y.ToString("F0", CultureInfo.InvariantCulture)))
+                : string.Join(",", PickupSprites.Pickups.Values.Where(pickup => pickup.Visual)
+                .GroupBy(pickup => (pickup.Vanilla.bounds.size.x * Math.Abs(pickup.Visual.transform.lossyScale.x)).ToString("F0", CultureInfo.InvariantCulture) + "->"
+                    + (pickup.Visual.sprite.bounds.size.x * Math.Abs(pickup.Visual.transform.lossyScale.x)).ToString("F0", CultureInfo.InvariantCulture))
+                .OrderBy(group => group.Key, StringComparer.Ordinal).Select(group => group.Key + ":" + group.Count() + "(" + group.First().Vanilla.name + ")")));
             TestAgent.RegisterCommand("rando_reach", ReachCommand);
             // "rando_proc <spawner guid> <poison|bleed|spell item id>": the player's proc on that spawner's body.
             TestAgent.RegisterCommand("rando_proc", args =>
@@ -150,6 +176,9 @@ namespace DrovaRandomizer.Access
                 Il2CppDrova.GUI.ToolTip.GUITooltipBuilder.BuildItemTooltip(item, true);
                 return item.GetLocalizedItemName() + " | " + item.GetLocalizedItemDescription();
             });
+            // "rando_power <item id>": the power the item needs, as its tooltip shows it.
+            TestAgent.RegisterCommand("rando_power", id =>
+                "power=" + ItemStatsFactory.CreateItemStats(ProviderAccess.ItemDatabase!.GetItemByReadableId(id.Trim())).GetFightingStrengthRequirements());
             // "rando_eliteseed <guid> <rarity> [<guid> <least rarity> [always]]": the first seed that rolls those spawners so,
             // with "always" the second one poisoning its target on every hit.
             TestAgent.RegisterCommand("rando_eliteseed", args =>
@@ -180,6 +209,13 @@ namespace DrovaRandomizer.Access
                     }
                 }
                 return "none";
+            });
+            // "rando_forcespecial <spawner guid> <special|none>": the loaded elite gets that special, and its body is rebuilt.
+            TestAgent.RegisterCommand("rando_forcespecial", args =>
+            {
+                string[] parts = args.Trim().Split(' ');
+                Rarities.ForceSpecial(FindLoaded(parts[0]), parts[1]);
+                return "forced";
             });
             // "rando_elite <spawner guid>": the loaded body's modifiers and trait words, or "common".
             TestAgent.RegisterCommand("rando_elite", guid =>
@@ -212,15 +248,29 @@ namespace DrovaRandomizer.Access
             });
             // "rando_drop": the last elite drop as gold=N tier=N items=id+id.
             TestAgent.RegisterCommand("rando_drop", _ => EliteDrops.LastDrop);
-            // "rando_pickdrop <rarity> <tier> <n>": n elite drop picks as "uniques=N rarities=r,r tiers=t,t".
+            // "rando_pickdrop <rarity> <tier> <n> [one]": n elite drop picks as "uniques=N rarities=r,r tiers=t,t". With "one"
+            // the picks form a single drop, and "duplicates=N" counts the uniques in it more than once.
             TestAgent.RegisterCommand("rando_pickdrop", args =>
             {
-                int[] parts = args.Trim().Split(' ').Select(int.Parse).ToArray();
-                List<Item> picks = Enumerable.Range(0, parts[2]).Select(_ => RarityItems.PickDrop(parts[0], parts[1])).OfType<Item>().ToList();
+                string[] words = args.Trim().Split(' ');
+                int[] parts = words.Take(3).Select(int.Parse).ToArray();
+                bool one = words.Length > 3 && words[3] == "one";
+                List<Item> picks = [];
+                for (int i = 0; i < parts[2]; i++)
+                {
+                    Item? pick = RarityItems.PickDrop(parts[0], parts[1], one ? picks : null);
+                    if (pick != null)
+                    {
+                        picks.Add(pick);
+                    }
+                }
                 List<ItemAffix> affixes = picks.Select(item => RarityItems.AffixOf(item.ReadableId)).OfType<ItemAffix>().ToList();
-                return "uniques=" + picks.Count(item => item.ReadableId.EndsWith("_unique", StringComparison.Ordinal))
+                List<string> uniques = picks.Select(item => item.ReadableId).Where(id => id.EndsWith("_unique", StringComparison.Ordinal)).ToList();
+                return "uniques=" + uniques.Count
                     + " rarities=" + string.Join(",", affixes.Select(affix => affix.Rarity).Distinct().OrderBy(value => value))
-                    + " tiers=" + string.Join(",", picks.Select(item => RarityItems.TierOf(item.ReadableId)).Distinct().OrderBy(value => value));
+                    + " tiers=" + string.Join(",", picks.Select(item => RarityItems.TierOf(item.ReadableId)).Distinct().OrderBy(value => value))
+                    + (one ? " duplicates=" + (uniques.Count - uniques.Distinct(StringComparer.Ordinal).Count()) : "")
+                    + (affixes.Any(affix => affix.Curse != "") ? " cursed=" + affixes.Count(affix => affix.Curse != "") : "");
             });
             // "rando_procs": the last procs that ran as source>target:proc:what it did.
             TestAgent.RegisterCommand("rando_procs", _ => string.Join(",", EliteCombat.ProcLog));
@@ -235,7 +285,78 @@ namespace DrovaRandomizer.Access
                     + " dexterity=" + own.GetGenericStat(stats.DexStat).GetIntValue()
                     + " mind=" + own.GetGenericStat(stats.MindStat).GetIntValue()
                     + " crit=" + own.GetGenericStat(stats.CritChanceStat).GetFloatValue().ToString("F2", CultureInfo.InvariantCulture)
-                    + " maxhealth=" + Player.GetHealth().MaxHealth + " ";
+                    + " maxhealth=" + Player.GetHealth().MaxHealth
+                    + " stamina=" + own.GetGenericStat(stats.StaminaGainStat).GetIntValue()
+                    + " move=" + Format(own, stats.MoveSpeedStat)
+                    + " haste=" + Format(own, RarityItems.ActionSpeedStat()) + " convert=" + Format(own, stats.PhysToMagicConversionStat)
+                    + " ammo=" + Format(own, stats.AmmoChanceStat) + " poise=" + Format(own, stats.PoiseDmgMult)
+                    + " staminareg=" + Format(own, stats.StaminaRegStat) + " staminacost=" + Format(own, stats.StaminaCostValue)
+                    + " poisetaken=" + Format(own, stats.PoiseReceiveFactor) + " unstaggerable=" + (Player.PoiseController != null && Player.PoiseController._hasInfinitePoise) + " ";
+            });
+            // "rando_storm <spawner guid>": what a storm hit on that creature by the player would arc to.
+            TestAgent.RegisterCommand("rando_storm", guid => EliteCombat.DescribeStorm(Player, FindLoaded(guid.Trim()).Actor));
+            // "rando_attacks <spawner guid|me>": the actor's attacks used so far, as name:uses:speed stat=value:seconds, where the
+            // seconds are its last swing's wind-up, hit and recovery together.
+            TestAgent.RegisterCommand("rando_attacks", target =>
+            {
+                Actor actor = target.Trim() == "me" ? Player : FindLoaded(target.Trim()).Actor;
+                List<string> attacks = [];
+                foreach (Object found in Resources.FindObjectsOfTypeAll(Il2CppType.Of<AA_AttackAction>()))
+                {
+                    AA_AttackAction? attack = found.TryCast<AA_AttackAction>();
+                    if (attack == null || attack._actor != actor || attack.UsageCounter == 0 || attack._curPhaseTimes == null)
+                    {
+                        continue;
+                    }
+                    GenericStatDesc? stat = attack.ActionType != null ? attack.ActionType.ActionSpeedStat : null;
+                    AA_AttackAction.PhaseTimes times = attack._curPhaseTimes;
+                    float seconds = times.AntpTime + times.KeyTime + times.ReturnTime;
+                    attacks.Add(attack.name + ":" + attack.UsageCounter + ":" + (stat != null ? stat.name + "=" + Format(actor.GetStats(), stat) : "none")
+                        + ":" + seconds.ToString("F3", CultureInfo.InvariantCulture));
+                }
+                return string.Join(",", attacks);
+            });
+            // "rando_vitals <spawner guid|me>": the actor's stagger, stamina and flow as current/maximum.
+            TestAgent.RegisterCommand("rando_vitals", target =>
+            {
+                Actor actor = target.Trim() == "me" ? Player : FindLoaded(target.Trim()).Actor;
+                string F(float value) => value.ToString("F1", CultureInfo.InvariantCulture);
+                Il2CppDrova.Poise.PoiseController? poise = actor.PoiseController;
+                Il2CppDrova.StaminaSystem.StaminaController? stamina = actor.GetStaminaController();
+                FlowController? flow = actor.GetFlowBehaviour();
+                return "poise=" + (poise != null ? F(poise._curValue) + "/" + F(poise._maxValue) : "-")
+                    + " stamina=" + (stamina != null ? F(stamina._curStamina) + "/" + F(stamina.MaxStamina) : "-")
+                    + " flow=" + (flow != null ? F(flow.GetCurrentFlow()) : "-");
+            });
+            // "rando_crit <chance>": adds to the player's critical hit chance, 1 for every hit.
+            TestAgent.RegisterCommand("rando_crit", chance =>
+            {
+                Player.GetStats().GetGenericStat(GlobalStatsSettings.GetStatContainer().CritChanceStat)
+                    .CreateModifier(float.Parse(chance.Trim(), CultureInfo.InvariantCulture), ModifiableFloat.Mode.Add);
+                return "crit=" + Format(Player.GetStats(), GlobalStatsSettings.GetStatContainer().CritChanceStat);
+            });
+            // "rando_speedstats": each attack speed stat the loaded action types use, with how many use it.
+            TestAgent.RegisterCommand("rando_speedstats", _ => string.Join(",", Resources.FindObjectsOfTypeAll(Il2CppType.Of<AA_ActionType>())
+                .Select(found => found.TryCast<AA_ActionType>()).Where(type => type != null)
+                .GroupBy(type => type!.ActionSpeedStat != null ? type.ActionSpeedStat.name : "none").Select(group => group.Key + ":" + group.Count())));
+            // "rando_perf": the average frame time of the last seconds and the game's memory.
+            TestAgent.RegisterCommand("rando_perf", _ => "frame=" + (ExtraMonsters.AverageFrame * 1000f).ToString("F1", CultureInfo.InvariantCulture)
+                + "ms memory=" + System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024) + "MB pending=" + ExtraMonsters.PendingCount);
+            // "rando_extras": the extra creatures built so far and how many have a body.
+            TestAgent.RegisterCommand("rando_extras", _ => ExtraMonsters.Describe());
+            // "rando_extrapacks": loaded extras beside an epic or legendary spawner, as led=N minions=N own=N.
+            TestAgent.RegisterCommand("rando_extrapacks", _ => ExtraMonsters.DescribePacks());
+            // "rando_extra": the guid of the extra creature nearest to the player.
+            TestAgent.RegisterCommand("rando_extra", _ => ExtraMonsters.Nearest(Player.GetCenterPosition()));
+            // "rando_actorstats <guid>": a creature's attack speed, stagger damage and immunities.
+            TestAgent.RegisterCommand("rando_actorstats", target =>
+            {
+                Actor actor = FindLoaded(target.Trim()).Actor;
+                StatContainer stats = GlobalStatsSettings.GetStatContainer();
+                AttributeStats own = actor.GetStats();
+                return "haste=" + Format(own, RarityItems.ActionSpeedStat()) + " poise=" + Format(own, stats.PoiseDmgMult) + " move=" + Format(own, stats.MoveSpeedStat)
+                    + " unstaggerable=" + (actor.PoiseController != null && actor.PoiseController._hasInfinitePoise)
+                    + " rootimmune=" + (actor.GetStatusEffectHandler() != null && actor.GetStatusEffectHandler()._immuneToRoot);
             });
             // "rando_worn": each of the player's slots with an item, as id:main category:in active set:proc:effects applied.
             TestAgent.RegisterCommand("rando_worn", _ =>
@@ -322,6 +443,71 @@ namespace DrovaRandomizer.Access
                     stacks.Add(container.GetItem().ReadableId + ":" + container.GetAmount());
                 }
                 return string.Join(";", stacks) + ";";
+            });
+            // "rando_hoverslot <item id>": opens the inventory and hovers the slot holding that item, which shows its tooltip there.
+            TestAgent.RegisterCommand("rando_hoverslot", id =>
+            {
+                GUI_Window_GameMenu menu = GUIGameHandler.TryGet().GetPlayerGamePanel();
+                if (!menu.IsWindowOpen)
+                {
+                    menu.ShowWindow();
+                    menu.ChangePanel(0);
+                    return "opened";
+                }
+                GUI_InventorySlot[] slots = Object.FindObjectsOfType<GUI_InventorySlot>();
+                // A new hover only shows its tooltip once the last one ended.
+                foreach (GUI_InventorySlot slot in slots.Where(slot => slot.IsHovered && slot.PointerHandler != null))
+                {
+                    slot.PointerHandler.OnPointerExit(new PointerEventData(EventSystem.current));
+                }
+                GUI_InventorySlot? target = slots.FirstOrDefault(slot => slot.isActiveAndEnabled && slot.Item != null
+                    && slot.Item.ReadableId == id.Trim() && slot.PointerHandler != null);
+                if (target == null)
+                {
+                    return "not shown";
+                }
+                target.PointerHandler.OnPointerEnter(new PointerEventData(EventSystem.current));
+                return "hovered";
+            });
+            // "rando_chapter [chapter]": the story chapter traders stock by, after setting it if asked.
+            TestAgent.RegisterCommand("rando_chapter", chapter =>
+            {
+                GInt current = GlobalAssetsGameHandler.TryGet().ChapterInt;
+                if (chapter.Trim().Length > 0)
+                {
+                    current.SetValue(int.Parse(chapter.Trim(), CultureInfo.InvariantCulture), GVarContext.Empty);
+                }
+                return current.GetValue().ToString(CultureInfo.InvariantCulture);
+            });
+            // "rando_flow [set <value>]": the player's flow, after setting it if asked.
+            TestAgent.RegisterCommand("rando_flow", args =>
+            {
+                FlowController flow = Player.GetFlowBehaviour();
+                string[] parts = args.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 2 && parts[0] == "set")
+                {
+                    float value = float.Parse(parts[1], CultureInfo.InvariantCulture);
+                    flow.ChangeFlow(new FlowDeltaArgs(value - flow.GetCurrentFlow(), EFlowChangeType.Custom, null, false));
+                }
+                return flow.GetCurrentFlow().ToString("F1", CultureInfo.InvariantCulture);
+            });
+            // "rando_hide <name> ...": switches off the active objects of those names, such as overlays in the way of a screenshot.
+            TestAgent.RegisterCommand("rando_hide", names => string.Join(",", names.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(name =>
+            {
+                GameObject? found = GameObject.Find(name);
+                if (found == null)
+                {
+                    return name + "=none";
+                }
+                found.SetActive(false);
+                return name + "=hidden";
+            })));
+            // "rando_resolution <width> <height>": borderless full screen at that size, for screenshots larger than the test window.
+            TestAgent.RegisterCommand("rando_resolution", size =>
+            {
+                int[] parts = size.Trim().Split(' ').Select(part => int.Parse(part, CultureInfo.InvariantCulture)).ToArray();
+                Screen.SetResolution(parts[0], parts[1], FullScreenMode.FullScreenWindow);
+                return parts[0] + "x" + parts[1];
             });
             TestAgent.RegisterCommand("rando_finishcc", _ =>
             {
@@ -588,6 +774,11 @@ namespace DrovaRandomizer.Access
                 answers.Add(reached ? "1" : "0");
             }
             return string.Join(";", answers);
+        }
+
+        private static string Format(AttributeStats stats, GenericStatDesc? stat)
+        {
+            return stat == null ? "-" : stats.GetGenericStat(stat).GetFloatValue().ToString("F2", CultureInfo.InvariantCulture);
         }
 
         private static string Format(Vector3 position)

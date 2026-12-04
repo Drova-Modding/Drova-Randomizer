@@ -14,12 +14,13 @@ namespace DrovaRandomizer.Systems.World
     /// <summary>
     /// Shows the placed item on a loose pickup (<see cref="Saveable_PickUp_Once"/>): its inventory icon on the
     /// pickup's Visual renderer, set once when the pickup starts. The Shadow child is the vanilla item's
-    /// silhouette, so it hides while the icon shows. Rewards that are no item and animated pickups (rune
+    /// silhouette, so it hides while the icon shows. An icon larger than the vanilla art shrinks to its size, so a
+    /// pickup made for a small sprite does not show a big icon. Rewards that are no item and animated pickups (rune
     /// stones, whose Animator keys the sprite) keep their vanilla art.
     /// </summary>
     public sealed class PickupSprites : IRandoSystem
     {
-        internal sealed record Pickup(SpriteRenderer Visual, Sprite Vanilla, Renderer? Shadow);
+        internal sealed record Pickup(SpriteRenderer Visual, Sprite Vanilla, Renderer? Shadow, Vector3 Scale);
 
         /// <summary>Pickup guid -> its renderers, for the pickups started so far.</summary>
         internal static readonly Dictionary<string, Pickup> Pickups = new(StringComparer.Ordinal);
@@ -54,7 +55,7 @@ namespace DrovaRandomizer.Systems.World
                     return;
                 }
                 Transform shadow = root.transform.Find("Shadow");
-                Pickups[owner._guidString] = new Pickup(renderer, renderer.sprite, shadow ? shadow.GetComponent<Renderer>() : null);
+                Pickups[owner._guidString] = new Pickup(renderer, renderer.sprite, shadow ? shadow.GetComponent<Renderer>() : null, visual.localScale);
                 Apply(owner._guidString);
             }
             catch (Exception e)
@@ -73,10 +74,17 @@ namespace DrovaRandomizer.Systems.World
             }
             Sprite? icon = PlacedIcon(guid);
             pickup.Visual.sprite = icon ?? pickup.Vanilla;
+            pickup.Visual.transform.localScale = pickup.Scale * (icon != null ? Math.Min(1f, Size(pickup.Vanilla) / Size(icon)) : 1f);
             if (pickup.Shadow)
             {
                 pickup.Shadow!.enabled = icon == null;
             }
+        }
+
+        /// <summary>A sprite's longer side in world units.</summary>
+        internal static float Size(Sprite sprite)
+        {
+            return Math.Max(sprite.bounds.size.x, sprite.bounds.size.y);
         }
 
         /// <summary>The icon of the item placed at this pickup, or null for vanilla art.</summary>

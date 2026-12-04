@@ -1,3 +1,4 @@
+using System.Globalization;
 using DrovaRandomizer.Data;
 using DrovaRandomizer.Systems.Generation;
 using DrovaRandomizer.Systems.World;
@@ -15,6 +16,9 @@ namespace DrovaRandomizer.Systems.Run
     /// <summary>Hands one reward to the player. Safe to call every frame.</summary>
     public class ItemGranter
     {
+        /// <summary>Ends a pending grant's item id when the location's area loot tier follows.</summary>
+        public const char TierSeparator = '@';
+
         private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
 
         private readonly Random _amountRoll = new();
@@ -29,11 +33,16 @@ namespace DrovaRandomizer.Systems.Run
         }
 
         /// <summary>
-        /// Applies one reward by id. Main thread only. False when the game is not ready yet, so the
-        /// caller keeps it and retries. An unknown id is logged once and consumed.
+        /// Applies one reward by id, optionally followed by <see cref="TierSeparator"/> and its location's tier. Main
+        /// thread only. False when the game is not ready yet, so the caller keeps it and retries. An unknown id is logged
+        /// once and consumed.
         /// </summary>
-        public bool TryGrant(string id)
+        public bool TryGrant(string entry)
         {
+            int separator = entry.IndexOf(TierSeparator);
+            string id = separator < 0 ? entry : entry.Substring(0, separator);
+            int locationTier = separator < 0 ? -1 : int.Parse(entry.Substring(separator + 1), CultureInfo.InvariantCulture);
+
             Actor? player = Core.Player;
             if (!Core.InGameplayScene || player == null || !player)
             {
@@ -53,7 +62,7 @@ namespace DrovaRandomizer.Systems.Run
             switch (grant.Kind)
             {
                 case GrantKind.Item:
-                    return GrantItem(player, grant);
+                    return GrantItem(player, grant, locationTier);
                 case GrantKind.Xp:
                     return WithStats(stats => stats.AddExperiencePoints(grant.Amount), grant);
                 case GrantKind.LearningPoint:
@@ -70,7 +79,7 @@ namespace DrovaRandomizer.Systems.Run
             }
         }
 
-        private bool GrantItem(Actor player, ItemDef grant)
+        private bool GrantItem(Actor player, ItemDef grant, int locationTier)
         {
             try
             {
@@ -93,7 +102,7 @@ namespace DrovaRandomizer.Systems.Run
                     return false;
                 }
 
-                item = Rarities.Upgrade(item);
+                item = Rarities.Upgrade(item, locationTier);
                 int amount = RollAmount(grant.Amount);
                 inventory.AddItem(new ItemStack(item, amount), true);
                 MelonLogger.Msg("Granted " + amount + "x " + grant.Id + ".");
