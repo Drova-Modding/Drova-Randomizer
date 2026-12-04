@@ -41,7 +41,7 @@ A expect rando_elite $adder contains "Leader = a48f735f-60d2-4ddc-a2c5-6614b8754
 B expect rando_elite $adder contains "Leader = a48f735f-60d2-4ddc-a2c5-6614b8754fe5 } Minion+"
 A expect health $adder == 7/7 timeout=10
 B expect health $adder == 7/7 timeout=10
-B expect rando_tooltip weapon_axe_bronzeTusk_r4v0 contains "Arcane Bronze Pickaxe of the Fox | " timeout=10
+B expect rando_tooltip weapon_axe_bronzeTusk_r2v0 == "Bronze Pickaxe of the Bear | +4 Strength." timeout=10
 B expect rando_tooltip weapon_sword_longsword_unique contains "Grimmaw's Fang | "
 
 # The client's set counts and bonuses are the client's. The host's tooltips keep showing the host's own pieces.
@@ -86,13 +86,13 @@ B expect rando_drop contains "gold=60 tier=0 items=" timeout=10
 B expect rando_drop contains "_set"
 
 # The client's weapon power reaches the host, which applies a client's blow on a creature without the weapon. No crits,
-# so the figure is exact: the rare pickaxe hits for 8 * 1.12 with the two set pieces still worn.
+# so the figure is exact: the uncommon pickaxe without a bonus hits for 8 * 1.09 with the two set pieces still worn.
 set dummy e6678a4b-50ab-437c-a7fa-53ef05d0cc7b
 set who B
 B run critstop
-B give weapon_axe_bronzeTusk_r2v0
-B expect inventory bronzeTusk_r2v0 contains "weapon_axe_bronzeTusk_r2v0" timeout=10
-B expect equip weapon_axe_bronzeTusk_r2v0 contains "equipped" timeout=10
+B give weapon_axe_bronzeTusk_r1v0
+B expect inventory bronzeTusk_r1v0 contains "weapon_axe_bronzeTusk_r1v0" timeout=10
+B expect equip weapon_axe_bronzeTusk_r1v0 contains "equipped" timeout=10
 B tpnear $dummy 300 0
 B press primaryattack 0.05
 sleep 1.5
@@ -113,6 +113,10 @@ B tpnear $boar 300 0
 A tpnear $boar 700 0
 A expect near $boar 1500 contains loaded timeout=20
 B expect near $boar 1500 contains loaded timeout=20
+A rando_forcespecial $boar regenerating
+B rando_forcespecial $boar regenerating
+A expect near $boar 1500 contains loaded timeout=30
+B expect near $boar 1500 contains loaded timeout=30
 set target $boar
 include coop_swing.part
 include coop_swing.part
@@ -127,6 +131,10 @@ B tpnear $summoner 300 0
 A tpnear $summoner 900 0
 A expect near $summoner 1500 contains loaded timeout=20
 B expect near $summoner 1500 contains loaded timeout=20
+A rando_forcespecial $summoner summoner
+B rando_forcespecial $summoner summoner
+A expect near $summoner 1500 contains loaded timeout=30
+B expect near $summoner 1500 contains loaded timeout=30
 set target $summoner
 include coop_swing.part
 include coop_swing.part

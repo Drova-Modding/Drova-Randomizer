@@ -1,6 +1,6 @@
 # Affixes: variant names and bonuses, uniques, elite drops, the elite frequency option, every elite special, all three
 # sets (also after a reload) and the minion label.
-# The seeds give Adder_20 (elite) or Kasern bandit 01 (bandit) one special and no proc, see rando_specialseed.
+# The seeds give Adder_20 (elite) or Kasern bandit 01 (bandit) no proc, and rando_forcespecial gives it the special tested.
 set elite a48f735f-60d2-4ddc-a2c5-6614b8754fe5
 set adder 9d454245-51a2-45c6-98e0-2e9e18e469af
 set bandit 644dccb6-bf1b-40c1-869a-60393d1d21b2
@@ -13,40 +13,101 @@ C wait saves=separate
 set seed 4242
 include affix_run.part
 # A variant with a proc or bonus is named around the base name, read through the game's own LOCA tag.
-C expect rando_tooltip weapon_axe_bronzeTusk_r4v0 contains "Arcane Bronze Pickaxe of the Fox | 20% chance on hit: casts " timeout=10
-C expect rando_tooltip weapon_axe_bronzeTusk_r4v0 contains ". +8 Dexterity."
-C expect rando_tooltip weapon_axe_bronzeTusk_r2v0 == "Bronze Pickaxe of Leeching | Heals 8% of the damage dealt."
+C expect rando_tooltip weapon_axe_bronzeTusk_r2v0 == "Bronze Pickaxe of the Bear | +4 Strength." timeout=10
+C expect rando_tooltip weapon_axe_splittingAxe_r4v1 contains "Arcane " timeout=10
+C expect rando_tooltip weapon_axe_splittingAxe_r4v1 contains " of the Owl | 25% chance on hit: casts "
+C expect rando_tooltip weapon_axe_splittingAxe_r4v1 contains ". +8 Mind."
+# A variant needs a little more or less power than its base item.
+C expect rando_power weapon_axe_berserkAxe == "power=100"
+C expect rando_power weapon_axe_berserkAxe_r3v0 == "power=108"
+C expect rando_power weapon_axe_berserkAxe_r4v1 == "power=92"
+C expect rando_tooltip weapon_axe_bloodReaper_r2v1 contains " of Leeching | Heals 8% of the damage dealt."
 C expect rando_tooltip item_armorring_1_r2v0 contains "of Thorns | Reflects 16% of the damage taken."
-C expect rando_tooltip weapon_sword_longsword_unique == "Grimmaw's Fang | 20% chance on hit: causes bleeding. Heals 20% of the damage dealt."
+C expect rando_tooltip weapon_sword_longsword_unique == "Grimmaw's Fang | 25% chance on hit: causes bleeding. Heals 20% of the damage dealt."
 C expect rando_itemstats weapon_sword_longsword_unique contains "rarity=Legendary"
 C expect rando_affix weapon_sword_longsword_unique contains "Proc = bleed, Bonus = leech, BonusAmount = 20"
 
-# Attribute, crit and health bonuses apply on equip and come off with the item.
-C expect rando_armour contains "strength=5 dexterity=5 mind=5 crit=0.00 maxhealth=1040 "
+# Attribute, crit, health, stamina, speed, attack speed, conversion, ammo and stagger bonuses apply on equip and come off
+# with the item.
+C expect rando_armour contains "strength=5 dexterity=5 mind=5 crit=0.00 maxhealth=1040 stamina=0 move=1.00 haste=1.00 convert=0.00 ammo=1.00 poise=1.00 staminareg=1.00 staminacost=1.00 poisetaken=1.00 unstaggerable=False "
 C give weapon_axe_woodSplitter_r2v0
+C give item_trinket_boxer_r2v1
+C give armor_chest_lendha_heavy_name_r2v0
+C give armor_chest_leather_strong_name_player_r2v0
+C give armor_chest_leather_name_r1v0
+C give weapon_axe_barbarianBattleAxe_r1v1
+C give weapon_axe_woodSplitter_r3v0
+C give weapon_axe_woodSplitter_r2v1
+C give weapon_bow_longBow_r3v0
+C give weapon_axe_splittingAxe_r4v1
+C give weapon_axe_heavyNailClub_r2v1
+C give armor_chest_ruinenlager_name_r2v1
+C give armor_chest_nemeton_guardian_heavy_name_r1v1
 C give item_armorring_0_r2v0
-C give armor_chest_heavy_atlanter_r4v0
-C give weapon_axe_bronzeTusk_r4v0
-C give weapon_axe_bronzeTusk_r2v0
-C expect inventory bronzeTusk_r2v0 contains "weapon_axe_bronzeTusk_r2v0" timeout=10
+C give weapon_axe_bloodReaper_r2v1
+C expect inventory bloodReaper_r2v1 contains "weapon_axe_bloodReaper_r2v1" timeout=10
 C expect equip weapon_axe_woodSplitter_r2v0 contains "equipped" timeout=10
-C expect rando_armour contains "strength=9 dexterity=5 " timeout=10
+C expect rando_armour contains "strength=5 dexterity=9 " timeout=10
 C expect equip item_armorring_0_r2v0 contains "equipped" timeout=10
+C expect rando_armour contains " poisetaken=0.84 " timeout=10
+C expect equip item_trinket_boxer_r2v1 contains "equipped" timeout=10
+C expect rando_armour contains " move=1.12 " timeout=10
+C expect equip armor_chest_lendha_heavy_name_r2v0 contains "equipped" timeout=10
 C expect rando_armour contains "crit=0.04 " timeout=10
-C expect equip armor_chest_heavy_atlanter_r4v0 contains "equipped" timeout=10
-C expect rando_armour contains "maxhealth=1060 " timeout=10
-C expect equip weapon_axe_bronzeTusk_r4v0 contains "equipped" timeout=10
-C expect rando_armour contains "strength=5 dexterity=13 " timeout=10
+C expect equip armor_chest_leather_strong_name_player_r2v0 contains "equipped" timeout=10
+C expect rando_armour contains "crit=0.00 maxhealth=1040 stamina=10 " timeout=10
+C expect equip armor_chest_leather_name_r1v0 contains "equipped" timeout=10
+C expect rando_armour contains " stamina=0 move=1.12 " timeout=10
+C expect equip weapon_axe_barbarianBattleAxe_r1v1 contains "equipped" timeout=10
+C expect rando_armour contains "maxhealth=1045 " timeout=10
+C expect equip weapon_axe_woodSplitter_r3v0 contains "equipped" timeout=10
+C expect rando_armour contains "maxhealth=1040 stamina=0 move=1.12 haste=1.18 " timeout=10
+C expect equip weapon_axe_woodSplitter_r2v1 contains "equipped" timeout=10
+C expect rando_armour contains " haste=1.00 convert=0.20 " timeout=10
+C expect equip weapon_bow_longBow_r3v0 contains "equipped" timeout=10
+C expect rando_armour contains " convert=0.00 ammo=0.85 " timeout=10
+C expect equip weapon_axe_splittingAxe_r4v1 contains "equipped" timeout=10
+C expect rando_armour contains "strength=5 dexterity=5 mind=13 " timeout=10
+C expect rando_armour contains " ammo=1.00 "
+C expect equip weapon_axe_heavyNailClub_r2v1 contains "equipped" timeout=10
+C expect rando_armour contains " poise=1.20 " timeout=10
+C expect equip armor_chest_ruinenlager_name_r2v1 contains "equipped" timeout=10
+C expect rando_armour contains " staminareg=1.20 " timeout=10
+C expect equip armor_chest_nemeton_guardian_heavy_name_r1v1 contains "equipped" timeout=10
+C expect rando_armour contains " staminareg=1.00 staminacost=0.95 " timeout=10
+# The bonuses' names and texts.
+C expect rando_tooltip weapon_axe_woodSplitter_r3v0 contains "of Haste | Attacks 18% faster."
+C expect rando_tooltip weapon_axe_bloodReaper_r3v1 contains "of Ruin | Critical hits deal 75% more damage."
+C expect rando_tooltip weapon_axe_woodSplitter_r2v1 contains "of Sorcery | 20% of physical damage dealt as magic damage."
+C expect rando_tooltip weapon_bow_longBow_r3v0 contains "of the Quiver | 15% chance not to use ammunition."
+C expect rando_tooltip weapon_axe_barbarianBattleAxe_r2v0 contains "of Slaying | +20% damage against elites."
+C expect rando_tooltip armor_chest_leather_name_r2v1 contains "of the Bulwark | +8 armour."
+C expect rando_tooltip armor_chest_leather_magielager_name_r2v1 contains "of Warding | +6 magic resistance."
+C expect rando_tooltip armor_chest_leather_strong_name_player_r2v0 contains "of Endurance | +10 maximum stamina."
+C expect rando_tooltip item_trinket_boxer_r2v1 contains "of Swiftness | +12% movement speed."
+C expect rando_tooltip armor_chest_leather_name_r1v0 contains "of Focus | +20% flow regeneration."
+C expect rando_tooltip armor_chest_heavy_atlanter_r2v0 contains "of Greed | Elites drop 50% more gold."
+C expect rando_tooltip armor_chest_bandit_T1_r1v1 contains "of Fortune | 5% chance that a found item is one rarity higher."
+C expect rando_tooltip weapon_axe_heavyNailClub_r2v1 contains "of Staggering | +20% stagger damage."
+C expect rando_tooltip armor_chest_ruinenlager_name_r2v1 contains "of Vigour | +20% stamina regeneration."
+C expect rando_tooltip armor_chest_nemeton_guardian_heavy_name_r1v1 contains "of Ease | Actions cost 5% less stamina."
+C expect rando_tooltip item_armorring_0_r2v0 contains "of Steadfastness | Takes 16% less stagger damage."
+C expect rando_tooltip weapon_axe_blaansoldsword_r3v0 contains "of Execution | +45% damage against enemies below 30% health."
+C expect rando_tooltip weapon_axe_heavyNailClub_r2v0 contains "of Feasting | Kills heal 4% of maximum health."
+C expect rando_tooltip armor_chest_leather_magielager_name_r2v0 contains "of the Second Wind | Survives a killing blow and heals 10% of maximum health, once every 90 seconds."
 
 # Elite drops: a drop's value tier is within one of the elite's, and a strong legendary now and then drops a unique.
 C expect rando_pickdrop 2 0 200 == "uniques=0 rarities=2 tiers=0,1"
 C expect rando_pickdrop 4 0 200 == "uniques=0 rarities=4 tiers=0,1"
 C expect rando_pickdrop 4 4 400 contains " rarities=4 tiers=3,4"
 C expect rando_pickdrop 4 4 400 !contains "uniques=0 "
+# Within one kill's drop a unique comes at most once.
+C expect rando_pickdrop 4 2 200 one contains " duplicates=0"
+C expect rando_pickdrop 4 2 200 one !contains "uniques=0 "
 
 # Leech heals the wielder on a hit.
 C hit me 20
-C expect equip weapon_axe_bronzeTusk_r2v0 contains "equipped" timeout=10
+C expect equip weapon_axe_bloodReaper_r2v1 contains "equipped" timeout=10
 C expect near $adder 1000 contains loaded timeout=20
 C expect rando_elite $adder == common
 set target $adder
@@ -66,11 +127,13 @@ C expect state contains "rando=4242 " timeout=10
 C expect near $adder 1000 contains loaded timeout=20
 C expect rando_elite $adder contains "Rarity = 1," timeout=10
 
-# A thorned elite hurts whoever hits it. Its drop is gold for a rare of the lowest health tier.
-set seed 31
+# A thorned elite hurts whoever hits it. Its drop is gold for a rare of the lowest health tier, half again with greed armour.
+set seed 13
 include affix_run.part
 C give weapon_axe_bronzeTusk_r4v0
-C expect inventory bronzeTusk_r4v0 contains "weapon_axe_bronzeTusk_r4v0" timeout=10
+C give armor_chest_heavy_atlanter_r2v0
+C expect inventory heavy_atlanter_r2v0 contains "armor_chest_heavy_atlanter_r2v0" timeout=10
+C expect equip armor_chest_heavy_atlanter_r2v0 contains "equipped" timeout=10
 C expect equip weapon_axe_bronzeTusk_r4v0 contains "equipped" timeout=10
 set target $elite
 C expect near $elite 1000 contains loaded timeout=20
@@ -81,18 +144,20 @@ include swing.part
 include swing.part
 C expect health $elite contains dead timeout=10
 C expect rando_procs contains "Critter_Snake_Adder (Clone)>Player_Main(Clone):thorns:" timeout=10
-C expect rando_drop contains "gold=25 tier=0 items=" timeout=10
+C expect rando_drop contains "gold=37 tier=0 items=" timeout=10
 
 # A volatile elite bursts with Blast when it dies.
-set seed 19
+set seed 87
 include affix_run.part
 set target $elite
 C give weapon_axe_bronzeTusk_r4v0
 C expect inventory bronzeTusk_r4v0 contains "weapon_axe_bronzeTusk_r4v0" timeout=10
 C expect equip weapon_axe_bronzeTusk_r4v0 contains "equipped" timeout=10
 C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite explosive
+C expect near $elite 1000 contains loaded timeout=30
 C expect rando_elite $elite contains "Special = explosive,"
-C expect rando_elite $elite contains "} Swift+Volatile"
+C expect rando_elite $elite contains "} Warded+Volatile"
 include swing.part
 include swing.part
 include swing.part
@@ -100,10 +165,12 @@ C expect health $elite contains dead timeout=10
 C expect rando_procs contains "Critter_Snake_Adder (Clone)>Player_Main(Clone):flow_blast:ability" timeout=10
 
 # A regenerating elite heals once the player fought it. Bare hands leave it alive however many blows land.
-set seed 29
+set seed 288
 include affix_run.part
 set target $elite
 C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite regenerating
+C expect near $elite 1000 contains loaded timeout=30
 C expect rando_elite $elite contains "Special = regenerating,"
 C unequip
 include swing.part
@@ -111,31 +178,40 @@ include swing.part
 include swing.part
 C expect rando_rarities contains "engaged=1 " timeout=10
 C expect rando_procs contains "Critter_Snake_Adder (Clone)>Critter_Snake_Adder (Clone):regenerating:1" timeout=10
-C expect health $elite == 7/7 timeout=15
+C expect health $elite == 9/9 timeout=15
 
-# A summoner calls its pack once at its rarity, then never again.
-set seed 160
+# A summoner calls its pack as soon as the fight starts, once at its rarity, then never again.
+set seed 207
 include affix_run.part
 set target $bandit
 set side -25
 C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_forcespecial $bandit summoner
 C expect near $bandit 1000 contains loaded timeout=30
 C expect rando_elite $bandit contains "Special = summoner," timeout=30
 include swing.part
 include swing.part
 include swing.part
 include swing.part
-C expect rando_rarities contains "engaged=1 " timeout=10
-C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Player_Main(Clone):flow_conjure_pack:ability" timeout=30
+C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Player_Main(Clone):flow_conjure_pack:ability" timeout=10
 C expect rando_rarities contains "engaged=0 " timeout=5
+# The fight goes on and its blows land, but a spent summoner never engages again.
+sleep 8
+C expect rando_rarities contains "engaged=0 "
 C expect actors 300 contains "Ripper"
 
-# A vampiric elite heals on its hits, and a thorns ring hurts whoever hits the player.
+# A vampiric elite heals on its hits, and a thorns ring hurts whoever hits the player. The amulet poisons on the wearer's
+# own hits, and its rolls are the same in every run.
 set seed 267
 include affix_run.part
+C expect rando_tooltip item_trinket_boxer_r4v1 contains "25% chance on hit: " timeout=10
+C expect rando_tooltip item_trinket_boxer_r3v0 !contains "chance"
 C give item_armorring_1_r2v0
+C give item_trinket_boxer_r4v1
 C expect inventory armorring_1_r2v0 contains "item_armorring_1_r2v0" timeout=10
 C expect equip item_armorring_1_r2v0 contains "equipped" timeout=10
+C expect equip item_trinket_boxer_r4v1 contains "equipped" timeout=10
 C tpnear $bandit -25 0
 C expect near $bandit 1000 contains loaded timeout=30
 C expect rando_elite $bandit contains "Special = vampiric," timeout=30
@@ -143,13 +219,16 @@ include swing.part
 include swing.part
 include swing.part
 include swing.part
+C expect rando_procs contains "Player_Main(Clone)>Human_Bandit_RuinKasern_01 (Clone):poison:" timeout=30
 C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Human_Bandit_RuinKasern_01 (Clone):vampiric:" timeout=60
 C expect rando_procs contains "Player_Main(Clone)>Human_Bandit_RuinKasern_01 (Clone):thorns:" timeout=60
 
 # A jailer roots its target now and then.
-set seed 97
+set seed 186
 include affix_run.part
 C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_forcespecial $bandit jailer
 C expect near $bandit 1000 contains loaded timeout=30
 C expect rando_elite $bandit contains "Special = jailer," timeout=30
 include swing.part
@@ -256,7 +335,7 @@ C expect rando_armour contains "mind=11 crit=0.00 maxhealth=40 " timeout=20
 C expect rando_sets contains ",3 shown=" timeout=10
 C expect rando_tooltip weapon_bow_huntingBow_set contains "The Hollow Grove (3/3 worn)"
 
-# A legendary's minions carry its name. Seed 22 makes Adder_20 the legendary Nerith the Undying.
+# A legendary's minions carry its name. Seed 22 makes Adder_20 the legendary plaguebearer Nerith the Undying.
 set seed 22
 include affix_run.part
 C expect near $adder 1000 contains loaded timeout=20

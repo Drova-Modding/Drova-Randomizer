@@ -8,13 +8,13 @@ A load $hero 0
 A wait world=1 timeout=240
 A expect state contains "rando=none"
 
-# Seed 4242: Forest Primeval - Chest 1 is one location, however many items it holds. It holds the Flow Cyclone recipe.
+# Seed 4242: Forest Primeval - Chest 1 is one location, however many items it holds. It holds the Flow Thunderstorm recipe.
 A run rando_start 4242 default
 A expect state contains "rando=4242" timeout=10
 A expect inventory weapon_axe_bronzeTusk contains "weapon_axe_bronzeTusk" timeout=10
 A use Container_Bag 1500
 A expect state contains "checked=1" timeout=10
-A expect inventory flow_cyclone contains "recipe_flow_cyclone:1" timeout=10
+A expect inventory flow_thunderstorm contains "recipe_flow_thunderstorm:1" timeout=10
 A expect chest $chest == none
 
 A save 61

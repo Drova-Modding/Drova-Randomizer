@@ -1,0 +1,70 @@
+# Co-op with more enemies: both machines build the same extra creatures from the host's run, a client's blow kills one
+# on the host, and it stays dead for both after a save, a restart of both games and a rejoin. Needs the co-op mod.
+launch A
+launch B
+A wait ready=1 timeout=240
+B wait ready=1 timeout=240
+A wait saves=separate timeout=1
+B wait saves=separate timeout=1
+A load 5 0
+B load 5 0
+A wait world=1 timeout=240
+B wait world=1 timeout=240
+
+A run rando_start 777 default more_enemies=2
+A expect state contains "rando=777 " timeout=10
+# The co-op reload loads the newest save, so the run starts from a fresh copy of slot 0.
+B save 67
+sleep 3
+
+A hostlan
+A wait session=Hosting timeout=60
+B joindirect 127.0.0.1
+A wait players=2 timeout=60
+B wait players=2 timeout=60
+B expect state contains "rando=777 " timeout=180
+B wait world=1 timeout=240
+
+# The same extras on both machines.
+A expect rando_extras !contains " loaded=0 " timeout=60
+B expect rando_extras !contains " loaded=0 " timeout=60
+capture extra A rando_extra
+A expect near $extra 3000 contains loaded timeout=60
+B expect near $extra 3000 contains loaded timeout=60
+A expect health $extra !contains dead
+B expect health $extra !contains dead
+
+# The client's blow kills it on the host, and both see it dead.
+B hit $extra 100000
+A expect health $extra contains dead timeout=20
+B expect health $extra contains dead timeout=20
+A save 42
+sleep 3
+stop B
+stop A
+
+# Both games restart, the host loads the save and the client joins again.
+launch A
+launch B
+A wait ready=1 timeout=240
+B wait ready=1 timeout=240
+A wait saves=separate timeout=1
+B wait saves=separate timeout=1
+A load 5 42
+B load 5 0
+A wait world=1 timeout=240
+B wait world=1 timeout=240
+A expect state contains "rando=777 " timeout=60
+A hostlan
+A wait session=Hosting timeout=60
+B joindirect 127.0.0.1
+A wait players=2 timeout=60
+B wait players=2 timeout=60
+B expect state contains "rando=777 " timeout=180
+B wait world=1 timeout=240
+A expect near $extra 3000 contains loaded timeout=60
+B expect near $extra 3000 contains loaded timeout=60
+A expect health $extra contains dead timeout=20
+B expect health $extra contains dead timeout=20
+A expect rando_extras contains " dupes=0 "
+B expect rando_extras contains " dupes=0 "

@@ -1,0 +1,254 @@
+# The elite traits Brood, Plaguebearer, Undying, Enraged, Unstoppable, Frenzied, Crushing, Exhausting, Siphoning and
+# Blighting, the slaying bonus and the area loot option.
+# The seeds give Adder_20 (elite) or Kasern bandit 01 (bandit) no proc, and rando_forcespecial gives it the special tested.
+set elite a48f735f-60d2-4ddc-a2c5-6614b8754fe5
+set bandit 644dccb6-bf1b-40c1-869a-60393d1d21b2
+set side 25
+launch C
+C wait ready=1 timeout=240
+C wait saves=separate
+
+# A brood elite releases a pack when it dies. A slaying weapon hits an elite 20% harder on top of its power.
+set seed 42
+include affix_run.part
+set target $elite
+C give weapon_axe_barbarianBattleAxe_r2v0
+C expect inventory barbarianBattleAxe_r2v0 contains "weapon_axe_barbarianBattleAxe_r2v0" timeout=10
+C expect equip weapon_axe_barbarianBattleAxe_r2v0 contains "equipped" timeout=10
+C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite brood
+C expect near $elite 1000 contains loaded timeout=30
+C expect rando_elite $elite contains "Special = brood,"
+C expect rando_elite $elite contains "} Brutal+Warded+Brood"
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+C expect health $elite contains dead timeout=10
+C expect rando_procs contains "Player_Main(Clone)>Critter_Snake_Adder (Clone):bane:1.2"
+C expect rando_procs contains "Critter_Snake_Adder (Clone)>Player_Main(Clone):flow_conjure_" timeout=10
+
+# Hitting a plaguebearer poisons the attacker half the time. Bare hands leave it alive for many blows.
+set seed 53
+include affix_run.part
+C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite plaguebearer
+C expect near $elite 1000 contains loaded timeout=30
+C expect rando_elite $elite contains "Special = plaguebearer,"
+C unequip
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+C expect rando_procs contains "Critter_Snake_Adder (Clone)>Player_Main(Clone):poison:status" timeout=10
+
+# An undying elite survives its first killing blow and heals, then dies to the next ones.
+set seed 277
+include affix_run.part
+C give weapon_axe_bronzeTusk_r4v0
+C expect inventory bronzeTusk_r4v0 contains "weapon_axe_bronzeTusk_r4v0" timeout=10
+C expect equip weapon_axe_bronzeTusk_r4v0 contains "equipped" timeout=10
+C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite undying
+C expect near $elite 1000 contains loaded timeout=30
+C expect rando_elite $elite contains "Special = undying,"
+include swing.part
+include swing.part
+include swing.part
+C expect rando_procs contains "Critter_Snake_Adder (Clone)>Critter_Snake_Adder (Clone):undying:" timeout=10
+include swing.part
+include swing.part
+include swing.part
+C expect health $elite contains dead timeout=10
+
+# An enraged elite hits harder once it is below a third of its health. Bare hands provoke it without killing it, and the
+# extra health outlasts its camp.
+set seed 271
+include affix_run.part
+C rando_maxhealth 9000
+C expect health me contains "/10040" timeout=60
+C run heal
+set target $bandit
+set side -25
+C unequip
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_forcespecial $bandit enraged
+C expect near $bandit 1000 contains loaded timeout=30
+C expect rando_elite $bandit contains "Special = enraged," timeout=30
+C hit $bandit 700
+include swing.part
+include swing.part
+include swing.part
+include swing.part
+C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Player_Main(Clone):enraged:1.5" timeout=60
+
+# An epic summoner calls three packs 15 seconds apart: still at it after 20 seconds, done after the third.
+set seed 482
+include affix_run.part
+C rando_maxhealth 9000
+C expect health me contains "/10040" timeout=60
+C run heal
+set target $bandit
+set side -25
+C unequip
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C expect rando_elite $bandit contains "Rarity = 3," timeout=30
+C rando_forcespecial $bandit summoner
+C expect near $bandit 1000 contains loaded timeout=30
+C expect rando_elite $bandit contains "Special = summoner,"
+include swing.part
+include swing.part
+C expect rando_rarities contains "engaged=1 " timeout=10
+C expect rando_procs contains "Human_Bandit_RuinKasern_01 (Clone)>Player_Main(Clone):flow_conjure_pack:ability" timeout=10
+sleep 20
+C tpnear $bandit -25 0
+C expect rando_rarities contains "engaged=1 "
+C expect rando_rarities contains "engaged=0 " timeout=30
+
+# Focus refills flow faster below its resting point and drains it no faster above. The game pauses the drift for a few
+# seconds after a flow change, so the drain is read after ten.
+set seed 5
+include affix_run.part
+C give armor_chest_lendha_name_r3v1
+C expect inventory lendha_name_r3v1 contains "lendha_name_r3v1" timeout=10
+C rando_flow set 0
+sleep 3
+C expect rando_flow <= 12.5
+C expect equip armor_chest_lendha_name_r3v1 contains "equipped" timeout=10
+C rando_flow set 0
+sleep 3
+C expect rando_flow >= 13.5
+C rando_flow set 60
+sleep 10
+C expect rando_flow >= 52
+
+# Area loot: the Red Tower's tier gives only legendaries, the first areas' never more than rare.
+C load 5 0
+C wait world=1 timeout=240
+C expect state contains "rando=none" timeout=60
+C wait world=1 timeout=240
+C run rando_start 5 default rarities=1 area_loot=1
+C expect state contains "rando=5 " timeout=10
+C rando_grant weapon_sword_longsword@4 3
+C expect state contains "pending=0 " timeout=20
+C expect inventory longsword contains "weapon_sword_longsword_r4v"
+C expect inventory longsword !contains "longsword:"
+C expect inventory longsword !contains "_r1v"
+C expect inventory longsword !contains "_r2v"
+C expect inventory longsword !contains "_r3v"
+C rando_grant weapon_axe_bronzeTusk@0 20
+C expect state contains "pending=0 " timeout=20
+C expect inventory bronzeTusk !contains "_r3v"
+C expect inventory bronzeTusk !contains "_r4v"
+
+# An unstoppable elite never staggers or roots, a frenzied one attacks faster and a crushing one staggers harder. Seed
+# 4242 makes Adder_20 a rare elite.
+set seed 4242
+include affix_run.part
+C expect near $elite 1000 contains loaded timeout=20
+C rando_forcespecial $elite unstoppable
+C expect rando_actorstats $elite contains "unstaggerable=True rootimmune=True" timeout=30
+C rando_forcespecial $elite frenzied
+C expect rando_actorstats $elite contains "haste=1.15 " timeout=30
+C expect rando_actorstats $elite contains "unstaggerable=False rootimmune=False"
+C rando_forcespecial $elite crushing
+C expect rando_actorstats $elite contains " poise=1.50 " timeout=30
+
+# An exhausting elite's hits drain stamina, a siphoning one's flow, and a blighting one's weaken healing for a while.
+# Seed 271 makes Kasern bandit 01 a rare elite. Adders never strike back, bandits do.
+set seed 271
+include affix_run.part
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+# Roots stop a creature by taking its movement to nothing, but do not hold an unstoppable one. Adders are never rooted.
+C rando_forcespecial $bandit none
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_proc $bandit flow_graspingRoots
+C expect rando_actorstats $bandit contains " move=0.00 " timeout=5
+C rando_forcespecial $bandit unstoppable
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_proc $bandit flow_graspingRoots
+sleep 1.5
+C expect rando_actorstats $bandit !contains " move=0.00 "
+C rando_forcespecial $bandit exhausting
+C expect near $bandit 1000 contains loaded timeout=30
+C tpnear $bandit -25 0
+C hit $bandit 1
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):exhausting:10" timeout=60
+C rando_forcespecial $bandit siphoning
+C expect near $bandit 1000 contains loaded timeout=30
+C tpnear $bandit -25 0
+C rando_flow set 15
+C hit $bandit 1
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):siphoning:5" timeout=60
+C expect rando_flow <= 10.5
+C give weapon_axe_bloodReaper_r2v1
+C expect inventory bloodReaper_r2v1 contains "weapon_axe_bloodReaper_r2v1" timeout=10
+C expect equip weapon_axe_bloodReaper_r2v1 contains "equipped" timeout=10
+C hit me 100
+C rando_forcespecial $bandit blighting
+C expect near $bandit 1000 contains loaded timeout=30
+C tpnear $bandit -25 0
+C hit $bandit 1
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):blighting:30" timeout=60
+# Its hits keep the blight fresh, and one of the next swings lands while it lasts.
+set target $bandit
+set side -25
+include swing.part
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>Player_Main(Clone):weaker_heal:30" timeout=10
+
+# Attack speed works alike on the player and on creatures, as each swing's wind-up, hit and recovery together: a haste
+# axe swings 18% faster than its plain twin, and a frenzied rare bandit attacks 10% faster.
+set dummy e6678a4b-50ab-437c-a7fa-53ef05d0cc7b
+set seed 271
+include affix_run.part
+C give weapon_axe_woodSplitter_r2v0
+C give weapon_axe_woodSplitter_r3v0
+C expect inventory woodSplitter_r3v0 contains "woodSplitter_r3v0" timeout=10
+C expect equip weapon_axe_woodSplitter_r2v0 contains "equipped" timeout=10
+set target $dummy
+set side 25
+C expect near $dummy 2000 contains loaded timeout=20
+include swing.part
+include swing.part
+C expect rando_attacks me contains "AA_Axe_WoodSplitter_Attack_00(Clone):" timeout=10
+C expect rando_attacks me contains ":Stat_ActionSpeed=1.00:0.875"
+C expect equip weapon_axe_woodSplitter_r3v0 contains "equipped" timeout=10
+include swing.part
+include swing.part
+C expect rando_attacks me contains ":Stat_ActionSpeed=1.18:0.742" timeout=10
+C unequip
+C tpnear $bandit -25 0
+C expect near $bandit 1000 contains loaded timeout=30
+C rando_forcespecial $bandit none
+C expect near $bandit 1000 contains loaded timeout=30
+C tpnear $bandit -25 0
+C hit $bandit 1 pure
+C expect rando_attacks $bandit contains "AA_Spear_HuntingSpear_Attack_00(Clone):" timeout=30
+C expect rando_attacks $bandit contains ":Stat_ActionSpeed=1.00:0.688"
+C rando_forcespecial $bandit frenzied
+C expect near $bandit 1000 contains loaded timeout=30
+C tpnear $bandit -25 0
+C hit $bandit 1 pure
+C expect rando_attacks $bandit contains ":Stat_ActionSpeed=1.10:0.625" timeout=30
+
+# Ruin: with every hit a critical one, the ruin axe's hits deal 75% more.
+C give weapon_axe_bloodReaper_r3v1
+C expect inventory bloodReaper_r3v1 contains "bloodReaper_r3v1" timeout=10
+C expect equip weapon_axe_bloodReaper_r3v1 contains "equipped" timeout=10
+C rando_crit 1
+set target $dummy
+set side 25
+C tp -2132,-5262
+C expect near $dummy 2000 contains loaded timeout=20
+include swing.part
+include swing.part
+C expect rando_procs contains "Player_Main(Clone)>NPC_TrainingDummy (Clone):crit_damage:1.75" timeout=10

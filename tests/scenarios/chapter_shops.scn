@@ -1,0 +1,51 @@
+# Area loot with shops across chapters: Chunnaic (Nemeton) sells his chapter 0 and 1 slots in this chapter 1 save, and the slots he only
+# stocks from chapter 2 and 4 appear with their stronger placed items once the chapter comes.
+set chunnaic 3d31e55a-8cbb-4d07-a841-ba0224be765f
+launch A
+A wait ready=1 timeout=240
+A wait saves=separate timeout=1
+A load 5 0
+A wait world=1 timeout=240
+A run invincibility
+A run rando_start 4242 default traders=1 area_loot=1
+A expect state contains "rando=4242 checked=0" timeout=10
+A expect rando_chapter == 1
+A tpnear $chunnaic 0 80
+A expect near $chunnaic 1000 contains loaded timeout=60
+A rando_trade $chunnaic
+A expect merchant contains open=1 timeout=10
+A expect rando_shelf contains "weapon_sword_branch:1;" timeout=10
+A expect rando_shelf contains "item_magicresring_1:1;"
+A expect rando_shelf !contains "item_trinket_doriansHeirloom"
+A expect rando_shelf !contains "weapon_spear_tipOfDeath"
+A expect rando_shelf !contains "weapon_bow_battleBow"
+A merchant close
+A rando_chapter 2
+A rando_trade $chunnaic
+A expect merchant contains open=1 timeout=10
+A expect rando_shelf contains "item_trinket_doriansHeirloom:1;" timeout=10
+A expect rando_shelf contains "weapon_axe_doubleAxe:1;"
+A expect rando_shelf contains "weapon_sword_branch:1;"
+A expect rando_shelf !contains "weapon_spear_tipOfDeath"
+A merchant close
+A rando_chapter 4
+A rando_trade $chunnaic
+A expect merchant contains open=1 timeout=10
+A expect rando_shelf contains "weapon_spear_tipOfDeath:1;" timeout=10
+A expect rando_shelf contains "weapon_bow_battleBow:1;"
+A expect rando_shelf contains "item_trinket_doriansHeirloom:1;"
+A merchant close
+
+# Buying a chapter 4 slot hands over its placed item, and the bought-out slot leaves the shelf.
+A rando_money 20000
+A rando_trade $chunnaic
+A expect merchant contains open=1 timeout=10
+A merchant take weapon_spear_tipOfDeath 1
+A merchant give misc_currency 2100
+A merchant accept
+A expect inventory tipOfDeath == "weapon_spear_tipOfDeath:1;" timeout=10
+A merchant close
+A rando_trade $chunnaic
+A expect merchant contains open=1 timeout=10
+A expect rando_shelf !contains "weapon_spear_tipOfDeath" timeout=10
+A merchant close

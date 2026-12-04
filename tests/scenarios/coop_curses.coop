@@ -1,0 +1,86 @@
+# Co-op with cursed items: a client's echo hits and volley arrows count on the host, so both machines agree on the
+# creature's health, and an elite's hit on a client wearing a fragile price lands harder there. Seed 271 makes Kasern bandit 01 a
+# rare elite. Needs the co-op mod.
+set bandit 644dccb6-bf1b-40c1-869a-60393d1d21b2
+launch A
+launch B
+A wait ready=1 timeout=240
+B wait ready=1 timeout=240
+A wait saves=separate timeout=1
+B wait saves=separate timeout=1
+A load 5 0
+B load 5 0
+A wait world=1 timeout=240
+B wait world=1 timeout=240
+
+A run rando_start 271 default rarities=1
+A expect state contains "rando=271 " timeout=10
+# The co-op reload loads the newest save, so the run starts from a fresh copy of slot 0.
+B save 67
+sleep 3
+
+A hostlan
+A wait session=Hosting timeout=60
+B joindirect 127.0.0.1
+A wait players=2 timeout=60
+B wait players=2 timeout=60
+B expect state contains "rando=271 " timeout=180
+B wait world=1 timeout=240
+A rando_maxhealth 1000
+B rando_maxhealth 1000
+
+# The client's echo axe strikes again, and the host takes the extra blows too.
+B give weapon_axe_berserkAxe_r4c
+B give item_armorring_0_r4c
+B expect inventory armorring_0_r4c contains "item_armorring_0_r4c" timeout=10
+B expect equip weapon_axe_berserkAxe_r4c contains "equipped" timeout=10
+B tpnear $bandit -300 0
+A tpnear $bandit -700 0
+A expect near $bandit 1500 contains loaded timeout=30
+B expect near $bandit 1500 contains loaded timeout=30
+A expect rando_elite $bandit contains "Rarity = 1," timeout=30
+A rando_forcespecial $bandit none
+B rando_forcespecial $bandit none
+A expect near $bandit 1500 contains loaded timeout=30
+B expect near $bandit 1500 contains loaded timeout=30
+set who B
+set target $bandit
+include coop_swing.part
+include coop_swing.part
+sleep 2
+capture hp A health $bandit
+B expect health $bandit == $hp timeout=10
+B expect health $bandit !contains dead
+include coop_swing.part
+include coop_swing.part
+include coop_swing.part
+include coop_swing.part
+B expect rando_procs contains "Player_Main(Clone)>Human_Bandit_RuinKasern_01 (Clone):echo:" timeout=10
+
+# The elite's hits on the client wearing a fragile price land harder on the client.
+B expect equip item_armorring_0_r4c contains "equipped" timeout=10
+B expect rando_procs contains ">Player_Main(Clone):fragile:1.35" timeout=60
+
+# The client's volley bow shoots three arrows for one, and they hit on the host too.
+set dummy e6678a4b-50ab-437c-a7fa-53ef05d0cc7b
+B give weapon_bow_shortBow_r4c
+B give item_woodArrow 40
+B expect inventory woodArrow contains "item_woodArrow" timeout=10
+B expect equip weapon_bow_shortBow_r4c contains "equipped" timeout=10
+sleep 1.5
+B stance combat
+sleep 1.5
+B press secondaryattack 0.2
+sleep 3
+B tp -2132,-5262
+A tp -2132,-5262
+A expect near $dummy 2000 contains loaded timeout=30
+B expect near $dummy 2000 contains loaded timeout=30
+B tpnear $dummy 200 0
+capture full A health $dummy
+B look $dummy
+B press primaryattack 1.2 0.01
+B expect rando_procs contains "Player_Main(Clone)>-:volley:2" timeout=10
+A expect health $dummy !contains "$full" timeout=10
+capture hp2 A health $dummy
+B expect health $dummy == $hp2 timeout=10
