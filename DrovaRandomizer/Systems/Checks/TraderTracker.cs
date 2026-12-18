@@ -20,6 +20,9 @@ namespace DrovaRandomizer.Systems.Checks
     {
         private static readonly Dictionary<string, List<string>> ShelfSlots = new(StringComparer.Ordinal);
 
+        /// <summary>The buy value of each item random shop prices changed, by readable id.</summary>
+        private static readonly Dictionary<string, int> VanillaPrices = new(StringComparer.Ordinal);
+
         void IRandoSystem.Initialize(HarmonyLib.Harmony harmony)
         {
             TraderPatches.Apply(harmony);
@@ -29,6 +32,39 @@ namespace DrovaRandomizer.Systems.Checks
         void IRandoSystem.Configure(RandoSeed? seed)
         {
             ShelfSlots.Clear();
+            SetPrices(seed);
+        }
+
+        /// <summary>
+        /// Random shop prices write the items' buy values, which the trade window and tooltips read. Sell values stay. A run
+        /// ending, the main menu included, puts the vanilla values back before the rarity variants copy them.
+        /// </summary>
+        private static void SetPrices(RandoSeed? seed)
+        {
+            bool random = seed != null && seed.Options.On(RandoOptions.ShopPrices);
+            SubDatabase_Item? database = ProviderAccess.ItemDatabase;
+            if (database == null || (!random && VanillaPrices.Count == 0))
+            {
+                return;
+            }
+
+            foreach (ItemDef def in ItemTable.All.Where(Generator.HasShopPrice))
+            {
+                Item item = database.GetItemByReadableId(def.Id);
+                if (!item)
+                {
+                    continue;
+                }
+                if (!VanillaPrices.TryGetValue(def.Id, out int vanilla))
+                {
+                    VanillaPrices[def.Id] = vanilla = item._buyValue;
+                }
+                item._buyValue = random ? Generator.ShopPrice(seed!.Number, def.Id, vanilla, item._sellValue) : vanilla;
+            }
+            if (!random)
+            {
+                VanillaPrices.Clear();
+            }
         }
 
         /// <summary>Puts the placed items on a freshly built shelf. A slot leaves it once its stack is bought out.</summary>

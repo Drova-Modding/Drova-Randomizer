@@ -8,7 +8,8 @@ namespace DrovaRandomizer.Data
         LearningPoint,
         Attribute,
         MaxHealth,
-        Talent
+        Talent,
+        Trap
     }
 
     /// <summary>Fill priority. Progression gates locations, useful is real character power, filler is the rest.</summary>
@@ -45,10 +46,18 @@ namespace DrovaRandomizer.Data
                 .Select(name => new ItemDef(name, name.Replace('_', ' '), GrantKind.Talent, 1, Tier.Useful, 0, 0, 0f, false, false, "")),
         ];
 
+        /// <summary>The traps the traps option mixes into the bulk loot. Never sellable, so never in a shop.</summary>
+        public static readonly ItemDef[] Traps =
+        [
+            new("trap_ambush", "Ambush!", GrantKind.Trap, 1, Tier.Filler, 0, 0, 0f, false, false, ""),
+            new("trap_poison", "Poison Trap", GrantKind.Trap, 1, Tier.Filler, 0, 0, 0f, false, false, ""),
+            new("trap_thief", "Thief", GrantKind.Trap, 1, Tier.Filler, 0, 0, 0f, false, false, ""),
+        ];
+
         /// <summary>The reward with this id, or null.</summary>
         public static ItemDef? Get(string? id)
         {
-            _byId ??= All.Concat(Talents).ToDictionary(item => item.Id, StringComparer.Ordinal);
+            _byId ??= All.Concat(Talents).Concat(Traps).ToDictionary(item => item.Id, StringComparer.Ordinal);
             return id != null && _byId.TryGetValue(id, out ItemDef? found) ? found : null;
         }
     }

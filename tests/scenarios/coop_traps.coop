@@ -1,0 +1,46 @@
+# Co-op traps: a client's ambush and thief are spawned by the host, and the co-op mod builds them for everyone.
+# The thief carries the client's coins on both machines. Needs the co-op mod (DrovaCoopMod) installed.
+launch A
+launch B
+A wait ready=1 timeout=240
+B wait ready=1 timeout=240
+A wait saves=separate timeout=1
+B wait saves=separate timeout=1
+A load 5 0
+B load 5 0
+A wait world=1 timeout=240
+B wait world=1 timeout=240
+
+A run rando_start 4242 default traps=1
+A expect state contains "rando=4242" timeout=10
+A run invincibility
+A hostlan
+A wait session=Hosting timeout=60
+B joindirect 127.0.0.1
+A wait players=2 timeout=60
+B wait players=2 timeout=60
+B expect state contains "rando=4242" timeout=180
+B wait world=1 timeout=240
+B run invincibility
+
+# The client's ambush: the host spawns it, the client spawns nothing itself.
+B rando_grant trap_ambush 1
+A expect rando_ambushers >= 2 timeout=30
+B expect rando_ambushers == 0
+
+# The client's thief takes 30% of the client's coins. Both machines build it carrying them.
+B rando_money 968
+B expect inventory currency contains "misc_currency:1000;" timeout=10
+B rando_grant trap_thief 1
+B expect inventory currency contains "misc_currency:700;" timeout=10
+A expect rando_actoritems Thief contains "misc_currency:300;" timeout=10
+
+# The client kills its copy, built from the spawn recipe under the name Bandit, and loots the coins back.
+B expect rando_actoritems Bandit contains "misc_currency:300;" timeout=10
+B tpnear Bandit 0 30
+B hit Bandit 1000
+B expect ai Bandit contains dead=1 timeout=10
+A expect ai Thief contains dead=1 timeout=10
+B expect use LootInventory 100 contains used timeout=10
+B expect takeall == taken timeout=10
+B expect inventory currency contains "misc_currency:1000;" timeout=10

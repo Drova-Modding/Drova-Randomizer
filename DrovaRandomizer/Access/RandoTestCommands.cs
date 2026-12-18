@@ -6,6 +6,7 @@ using DrovaRandomizer.Systems.Generation;
 using DrovaRandomizer.Systems.Run;
 using DrovaRandomizer.Systems.Talents;
 using DrovaRandomizer.Systems.World;
+using DrovaRandomizer.UI;
 using Drova_Modding_API;
 using Drova_Modding_API.Access;
 using Drova_Modding_API.Systems.Talents;
@@ -48,6 +49,7 @@ namespace DrovaRandomizer.Access
                 + " checked=" + Randomizer.CheckedCount + " pending=" + Randomizer.State.PendingGrants.Count
                 + " options=" + (Randomizer.Active ? Randomizer.Seed.Options.Hash() : "-") + " monsters=" + (Randomizer.Seed?.Monsters.Count ?? 0)
                 + " factionwarned=" + (Randomizer.State.FactionWarned ? 1 : 0) + " cc=" + (Core.Ui.InCharacterCreation ? 1 : 0));
+            TestAgent.RegisterCommand("rando_ambushers", _ => Traps.Ambushers.ToString(CultureInfo.InvariantCulture));
             TestAgent.RegisterCommand("rando_gate", GateCommand);
             TestAgent.RegisterCommand("rando_f3", tab => Core.Ui.Open(tab));
             TestAgent.RegisterCommand("rando_hooks", HooksCommand);
@@ -430,6 +432,11 @@ namespace DrovaRandomizer.Access
                 return "money added";
             });
             TestAgent.RegisterCommand("rando_tradestock", TradeStockCommand);
+            // "rando_price <item id>": the price traders ask for the item now.
+            TestAgent.RegisterCommand("rando_price", id => ProviderAccess.ItemDatabase!.GetItemByReadableId(id.Trim())._buyValue.ToString(CultureInfo.InvariantCulture));
+            // "rando_copycode": copies the run's share code as the button does, and answers the clipboard.
+            TestAgent.RegisterCommand("rando_copycode", _ => RandoUi.Copy(RandoOptions.ShareCode(Randomizer.Seed.Number, Randomizer.Seed.Options))
+                + " | clipboard=" + GUIUtility.systemCopyBuffer);
             TestAgent.RegisterCommand("rando_shelf", _ =>
             {
                 GUI_Window_Merchant? window = Object.FindObjectOfType<GUI_Window_Merchant>();
@@ -586,7 +593,8 @@ namespace DrovaRandomizer.Access
         {
             foreach (Actor actor in Resources.FindObjectsOfTypeAll<Actor>())
             {
-                if (actor.gameObject.scene.IsValid() && ContainerTracker.GuidChain(actor).Contains(guid.Trim()))
+                if (actor.gameObject.scene.IsValid()
+                    && (ContainerTracker.GuidChain(actor).Contains(guid.Trim()) || actor.name == guid.Trim() || (actor.transform.parent != null && actor.transform.parent.name == guid.Trim())))
                 {
                     List<string> stacks = [];
                     foreach (ItemStack stack in actor.GetInventory().InventoryItems)

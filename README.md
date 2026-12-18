@@ -6,7 +6,7 @@ rune riddles, Mandragora plants, monsters and teachers can be shuffled too. No s
 
 ## Install
 
-1. Install MelonLoader and the [Drova Modding API](https://github.com/Drova-Modding/Drova-Modding-API) 0.9.3 or newer.
+1. Install MelonLoader and the [Drova Modding API](https://github.com/Drova-Modding/Drova-Modding-API) 0.10.0 or newer.
 2. Extract `DrovaRandomizer.zip` into the game folder.
 
 Don't play a randomizer run and an ArchipelagoDrova seed on the same save.
@@ -18,7 +18,8 @@ Don't play a randomizer run and an ArchipelagoDrova seed on the same save.
 - **Existing save:** press **F3**, set up the run and press **Start run**.
 
 The run is saved with your game. The spoiler log is in `UserData/DrovaRandomizer/`. Same seed and options give
-the same run.
+the same run. **Copy share code** puts both on the clipboard as one text (`seed-options`). Paste one into the seed field to
+play the same run.
 
 - Keys, quest items and energy crystals stay where they are (except in Carnage mode), so a seed can't lock itself.
 - With shops on, traders sell the randomized items at their normal price. Keys, quest items, experience and
@@ -58,11 +59,16 @@ the same run.
   to three at each) or Crazy (five to ten at each). They are the same on every load and for every co-op player, and
   the ones you kill stay dead.
 
+- **Traps among the loot** turns some loot into a trap: an ambush of creatures, poison or a thief who runs off with some
+  of your coins. Catch the thief and kill it to get them back. Traps are never sold in shops.
+- **Random starting kit** starts you with a random cheap weapon, a piece of armour, three attribute points and some coins.
+- **Random shop prices** makes every shop item cost 50% to 150% of its usual price, always more than it sells for.
+
 **Co-op** (with the co-op mod): everyone plays the host's run. Your own run comes back when you leave. All players
 need the same randomizer version. With shared loot on, a location one player loots or buys from is done for
 everyone.
 
-**Console:** `rando_start [seed] [default|minimal|completionist|chaos] [option=value ...]`, for example
+**Console:** `rando_start [seed|share code] [default|minimal|completionist|chaos] [option=value ...]`, for example
 `rando_start 4242 default traders=1`. The option keys are in `Systems/Generation/RandoOptions.cs`.
 
 ## Develop

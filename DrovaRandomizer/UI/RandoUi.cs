@@ -37,6 +37,7 @@ namespace DrovaRandomizer.UI
         private const float ButtonWidth = 120f;
         private const float SmallButtonWidth = 80f;
         private const float TabWidth = 92f;
+        private const int MaxCodeLength = 200;
 
         private static readonly Color Panel = new(0.102f, 0.078f, 0.063f, 0.95f);
         private static readonly Color Frame = new(0.549f, 0.353f, 0.227f, 1f);
@@ -57,7 +58,8 @@ namespace DrovaRandomizer.UI
             (Tab.Milestones, [RandoOptions.KillChecks, RandoOptions.KillInterval, RandoOptions.AttributeChecks,
                 RandoOptions.AttributeInterval, RandoOptions.TalentChecks]),
             (Tab.Items, [RandoOptions.KeepVanillaLoot, RandoOptions.StackSize, RandoOptions.QuestItemSupply, RandoOptions.HerbSupply,
-                RandoOptions.MandragoraSupply, RandoOptions.StartWithTools, RandoOptions.AllItems]),
+                RandoOptions.MandragoraSupply, RandoOptions.StartWithTools, RandoOptions.AllItems, RandoOptions.StartingKit,
+                RandoOptions.Traps, RandoOptions.ShopPrices]),
             (Tab.World, [RandoOptions.Teleporters, RandoOptions.Runes, RandoOptions.MandragoraPlacement, RandoOptions.MonsterShuffle,
                 RandoOptions.Carnage]),
             (Tab.Talents, [RandoOptions.TalentItems, RandoOptions.TeacherShuffle, RandoOptions.StartingTalents, RandoOptions.RandomLearning]),
@@ -196,6 +198,10 @@ namespace DrovaRandomizer.UI
             }
 
             y = Line(x, y, "Seed", seed.Number.ToString(CultureInfo.InvariantCulture));
+            if (GUI.Button(new Rect(x + width - ButtonWidth, y - RowHeight, ButtonWidth, RowHeight), "Copy share code", _button))
+            {
+                _message = Copy(RandoOptions.ShareCode(seed.Number, seed.Options));
+            }
             int total = seed.Placement.Count;
             y = Line(x, y, "Locations checked", Randomizer.CheckedCount + " of " + total);
             GUI.DrawTexture(new Rect(x, y + 4f, width, 6f), _frameTexture);
@@ -235,12 +241,23 @@ namespace DrovaRandomizer.UI
         private float DrawNewRun(float x, float y, float width)
         {
             GUI.Label(Row(x, y, 70f), "Seed", _label);
-            _seedField = GUI.TextField(new Rect(x + 70f, y, 180f, RowHeight), _seedField, 20, _field);
+            _seedField = GUI.TextField(new Rect(x + 70f, y, 180f, RowHeight), _seedField, MaxCodeLength, _field);
+            if (RandoOptions.TryParseShareCode(_seedField, out ulong shared, out RandoOptions? sharedOptions))
+            {
+                _seedField = shared.ToString(CultureInfo.InvariantCulture);
+                _options = sharedOptions;
+                _message = "Share code applied.";
+            }
             if (GUI.Button(new Rect(x + 258f, y, SmallButtonWidth, RowHeight), "Random", _button))
             {
                 _seedField = RandomSeed();
             }
-            y += RowHeight + RowGap;
+            if (GUI.Button(new Rect(x + 258f + SmallButtonWidth + RowGap, y, ButtonWidth, RowHeight), "Copy share code", _button))
+            {
+                _message = TryParseSeed(_seedField, out ulong seed) ? Copy(RandoOptions.ShareCode(seed, _options)) : "The seed must be a whole number.";
+            }
+            y += RowHeight;
+            y = Hint(x + 70f, y, width - 70f, "Paste a share code into the seed field to take its seed and options.") + RowGap;
 
             GUI.Label(Row(x, y, 70f), "Preset", _label);
             float presetX = x + 70f;
@@ -404,6 +421,21 @@ namespace DrovaRandomizer.UI
             }
         }
 
+        /// <summary>Puts a share code on the clipboard. The message shows it as well, for when the clipboard is unavailable.</summary>
+        internal static string Copy(string code)
+        {
+            try
+            {
+                GUIUtility.systemCopyBuffer = code;
+                return "Copied share code " + code;
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Warning("[Rando] could not copy to the clipboard: " + e.Message);
+                return "Share code: " + code;
+            }
+        }
+
         private static bool TryParseSeed(string text, out ulong seed)
         {
             return ulong.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out seed);
@@ -509,7 +541,7 @@ namespace DrovaRandomizer.UI
             try
             {
                 CheatMenuAccess.RegisterCheat("rando_start", OnStartCommand, 0, -1,
-                    "rando_start [seed] [default|minimal|completionist|chaos] [option=value ...]", "Start a randomizer run on this save");
+                    "rando_start [seed|share code] [default|minimal|completionist|chaos] [option=value ...]", "Start a randomizer run on this save");
                 _cheatRegistered = true;
             }
             catch (Exception e)
@@ -523,9 +555,17 @@ namespace DrovaRandomizer.UI
             try
             {
                 string seed = args.Length > 0 ? args[0].String : RandomSeed();
-                RandoOptions? options = RandoOptions.FromPreset(args.Length > 1 ? args[1].String : "default");
+                bool shared = RandoOptions.TryParseShareCode(seed, out ulong sharedSeed, out RandoOptions? options);
+                if (shared)
+                {
+                    seed = sharedSeed.ToString(CultureInfo.InvariantCulture);
+                }
+                else
+                {
+                    options = RandoOptions.FromPreset(args.Length > 1 ? args[1].String : "default");
+                }
                 string? message = options == null ? "Unknown preset." : null;
-                for (int i = 2; i < args.Length && message == null; i++)
+                for (int i = shared ? 1 : 2; i < args.Length && message == null; i++)
                 {
                     string[] pair = args[i].String.Split('=');
                     if (pair.Length != 2 || !int.TryParse(pair[1], out int value) || Array.Find(RandoOptions.Defs, d => d.Key == pair[0]) == null)

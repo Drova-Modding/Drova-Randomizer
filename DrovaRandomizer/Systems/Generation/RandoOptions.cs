@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace DrovaRandomizer.Systems.Generation
@@ -61,6 +62,12 @@ namespace DrovaRandomizer.Systems.Generation
         public const string AreaLoot = "area_loot";
         public const string CursedItems = "cursed_items";
         public const string MoreEnemies = "more_enemies";
+        public const string Traps = "traps";
+        public const string StartingKit = "starting_kit";
+        public const string ShopPrices = "shop_prices";
+
+        /// <summary>Splits the seed from the options in a share code.</summary>
+        public const char CodeSeparator = '-';
 
         /// <summary>
         /// Every option in display and storage order. Append new options at the end and never remove or
@@ -105,6 +112,9 @@ namespace DrovaRandomizer.Systems.Generation
             new(AreaLoot, "Better loot in later areas", 0, 0, 1),
             new(CursedItems, "Cursed items", 0, 0, 1),
             new(MoreEnemies, "More enemies", 0, 0, 3, ["Off", "More", "Many", "Crazy"]),
+            new(Traps, "Traps among the loot", 0, 0, 3, ["Off", "Few", "Some", "Many"]),
+            new(StartingKit, "Random starting kit", 0, 0, 1),
+            new(ShopPrices, "Random shop prices", 0, 0, 1),
         ];
 
         private static readonly string[] Completionist =
@@ -179,6 +189,27 @@ namespace DrovaRandomizer.Systems.Generation
                 }
             }
             return options;
+        }
+
+        /// <summary>Seed and options as one text to share, "seed-options".</summary>
+        public static string ShareCode(ulong seed, RandoOptions options)
+        {
+            return seed.ToString(CultureInfo.InvariantCulture) + CodeSeparator + options;
+        }
+
+        /// <summary>Reads a <see cref="ShareCode"/>. False for anything else, a bare seed included.</summary>
+        public static bool TryParseShareCode(string? text, out ulong seed, [NotNullWhen(true)] out RandoOptions? options)
+        {
+            options = null;
+            string[] parts = (text ?? "").Trim().Split(CodeSeparator);
+            if (parts.Length != 2 || !ulong.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out seed)
+                || !parts[1].Split('.').All(value => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _)))
+            {
+                seed = 0;
+                return false;
+            }
+            options = Parse(parts[1]);
+            return true;
         }
 
         /// <summary>The values in <see cref="Defs"/> order, dot-separated.</summary>
