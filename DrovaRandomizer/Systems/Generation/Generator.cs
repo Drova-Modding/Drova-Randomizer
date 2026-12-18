@@ -25,6 +25,14 @@ namespace DrovaRandomizer.Systems.Generation
 
         private const float CookedFoodWeight = 12f;
 
+        private const string Gold = "misc_currency";
+
+        private const int KitAttributePoints = 3;
+
+        /// <summary>Lowest and highest shop price under random shop prices, in percent of the item's own.</summary>
+        private const int MinPricePercent = 50;
+        private const int MaxPricePercent = 150;
+
         private static readonly string[] StartTools = ["weapon_axe_bronzeTusk", "weapon_spear_woodenSpear"];
 
         private static readonly string[] PoolExcluded = ["item_kiepe", "item_kiepe_rubble"];
@@ -36,6 +44,11 @@ namespace DrovaRandomizer.Systems.Generation
         ];
 
         private static readonly string[] SmallXp = ["xp_5", "xp_10"];
+
+        /// <summary>Percent of the bulk loot draws that are traps, by the traps option's value.</summary>
+        private static readonly int[] TrapPercents = [0, 5, 10, 20];
+
+        private static readonly string[] KitAttributes = ["strength", "dexterity", "mind"];
 
         private static readonly string[] FloorSecret = ["Fire", "Sound", "Summon"];
 
@@ -211,6 +224,11 @@ namespace DrovaRandomizer.Systems.Generation
             if (options.On(RandoOptions.StartWithTools))
             {
                 result.StartItems.AddRange(StartTools);
+            }
+
+            if (options.On(RandoOptions.StartingKit))
+            {
+                result.StartItems.AddRange(StartingKit(seed, options));
             }
 
             if (options.On(RandoOptions.TeacherShuffle))
@@ -424,6 +442,48 @@ namespace DrovaRandomizer.Systems.Generation
             };
         }
 
+        /// <summary>
+        /// The random starting kit: a cheap weapon other than the start tools (with arrows for a bow), a cheap piece of armour,
+        /// three attribute points and 25 to 225 coins. Slings stay out, since their ammunition is not in the item table.
+        /// </summary>
+        internal static List<string> StartingKit(ulong seed, RandoOptions options)
+        {
+            SeededRandom random = Stream(seed, "starting_kit");
+            List<ItemDef> useful = Candidates(options, Tier.Useful);
+            List<ItemDef> weapons = [.. useful.Where(item => item.Id.StartsWith("weapon_", StringComparison.Ordinal)
+                && !item.Id.StartsWith("weapon_sling_", StringComparison.Ordinal) && Array.IndexOf(StartTools, item.Id) < 0 && GearTier(item) <= 1)];
+            List<ItemDef> armour = [.. useful.Where(item => item.Id.StartsWith("armor_", StringComparison.Ordinal) && GearTier(item) == 0)];
+
+            ItemDef weapon = weapons[random.Next(weapons.Count)];
+            List<string> kit = [weapon.Id, armour[random.Next(armour.Count)].Id];
+            if (weapon.Id.StartsWith("weapon_bow_", StringComparison.Ordinal))
+            {
+                kit.AddRange(Enumerable.Repeat("item_woodArrow", 3));
+            }
+            for (int i = 0; i < KitAttributePoints; i++)
+            {
+                kit.Add(KitAttributes[random.Next(KitAttributes.Length)]);
+            }
+            kit.AddRange(Enumerable.Repeat(Gold, random.Next(5, 16)));
+            return kit;
+        }
+
+        /// <summary>True when random shop prices change this item. Coins stay, since their buy value is what money is worth.</summary>
+        public static bool HasShopPrice(ItemDef item)
+        {
+            return item.Sellable && item.Id != Gold;
+        }
+
+        /// <summary>
+        /// An item's buy value under random shop prices: <see cref="MinPricePercent"/> to <see cref="MaxPricePercent"/> of its
+        /// own, the same for a seed and item on every machine. Always above the sell value, so buying to resell never pays.
+        /// </summary>
+        public static int ShopPrice(ulong seed, string itemId, int buy, int sell)
+        {
+            int percent = new SeededRandom(seed ^ Fnv("price" + itemId)).Next(MinPricePercent, MaxPricePercent + 1);
+            return Math.Max(sell + 1, buy * percent / 100);
+        }
+
         /// <summary>Fifth of the price range a useful item falls in, 0 to 4. Everything else is 0.</summary>
         internal static int GearTier(ItemDef item)
         {
@@ -505,8 +565,15 @@ namespace DrovaRandomizer.Systems.Generation
 
             List<ItemDef> loot = [.. ItemTable.All.Where(item => RepeatWeight(item) > 0f)];
             float[] weights = [.. loot.Select(RepeatWeight)];
+            int trapPercent = TrapPercents[options[RandoOptions.Traps]];
             while (bonus.Count < remaining)
             {
+                // Rolled only with traps on, so a run without them draws as before.
+                if (trapPercent > 0 && random.Next(100) < trapPercent)
+                {
+                    bonus.Add(ItemTable.Traps[random.Next(ItemTable.Traps.Length)]);
+                    continue;
+                }
                 bonus.Add(loot.Count > 0 && random.Next(100) < LootDrawPercent
                     ? loot[random.PickWeighted(weights)]
                     : ItemTable.Get(SmallXp[random.Next(SmallXp.Length)])!);

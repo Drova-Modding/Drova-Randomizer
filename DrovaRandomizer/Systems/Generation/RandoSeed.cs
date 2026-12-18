@@ -48,6 +48,7 @@ namespace DrovaRandomizer.Systems.Generation
         {
             StringBuilder text = new();
             text.AppendLine("Drova Randomizer seed " + Number.ToString(CultureInfo.InvariantCulture));
+            text.AppendLine("Share code: " + RandoOptions.ShareCode(Number, Options));
             text.AppendLine();
             text.AppendLine("Options:");
             foreach (OptionDef def in RandoOptions.Defs)

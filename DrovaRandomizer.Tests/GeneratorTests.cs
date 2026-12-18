@@ -234,7 +234,8 @@ namespace DrovaRandomizer.Tests
         public void FeaturesDoNotDisturbEachOther()
         {
             string[] features = [RandoOptions.Teleporters, RandoOptions.Runes, RandoOptions.MandragoraPlacement,
-                RandoOptions.MonsterShuffle, RandoOptions.TeacherShuffle, RandoOptions.RandomLearning];
+                RandoOptions.MonsterShuffle, RandoOptions.TeacherShuffle, RandoOptions.RandomLearning, RandoOptions.StartingKit,
+                RandoOptions.ShopPrices];
             RandoOptions everything = new();
             foreach (string feature in features)
             {
@@ -345,6 +346,69 @@ namespace DrovaRandomizer.Tests
             Assert.Equal(options.ToString(), RandoOptions.Parse(options.ToString()).ToString());
             Assert.Equal(new RandoOptions().ToString(), RandoOptions.Parse("x.y").ToString());
             Assert.True(options.ToString().Length < 100);
+        }
+
+        [Theory]
+        [InlineData(1, 0.01, 0.10)]
+        [InlineData(3, 0.10, 0.30)]
+        public void TrapsHideAmongTheLootButNeverInShops(int level, double low, double high)
+        {
+            RandoOptions options = RandoOptions.FromPreset("completionist")!;
+            options[RandoOptions.Traps] = level;
+            RandoSeed run = Generator.Generate(4242, options);
+
+            List<string> traps = [.. run.Placement.Where(pair => Item(pair.Value).Kind == GrantKind.Trap).Select(pair => pair.Key)];
+            double share = (double)traps.Count / run.Placement.Count;
+            Assert.InRange(share, low, high);
+            Assert.All(traps, key => Assert.NotEqual(LocationCategory.Trader, Location(key).Category));
+            Assert.Equal(Generator.ProgressionItems(options).Count,
+                run.Placement.Values.Count(id => Item(id).Tier == Tier.Progression));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StartingKitArmsThePlayer(bool allItems)
+        {
+            RandoOptions options = new() { [RandoOptions.StartingKit] = 1, [RandoOptions.AllItems] = allItems ? 1 : 0 };
+            for (ulong seed = 1; seed <= 50; seed++)
+            {
+                List<string> kit = Generator.StartingKit(seed, options);
+                Assert.All(kit, id => Assert.NotNull(ItemTable.Get(id)));
+                Assert.Single(kit, id => id.StartsWith("weapon_", StringComparison.Ordinal));
+                Assert.Single(kit, id => id.StartsWith("armor_", StringComparison.Ordinal));
+                Assert.Equal(3, kit.Count(id => Item(id).Kind == GrantKind.Attribute));
+                Assert.Equal(kit, Generator.Generate(seed, options).StartItems.Skip(2).Take(kit.Count));
+                Assert.DoesNotContain(kit, id => id is "weapon_axe_bronzeTusk" or "weapon_spear_woodenSpear");
+            }
+        }
+
+        [Fact]
+        public void ShopPricesStayAboveTheSellValue()
+        {
+            foreach (ItemDef item in ItemTable.All.Where(Generator.HasShopPrice))
+            {
+                int price = Generator.ShopPrice(99, item.Id, item.Buy, item.Sell);
+                Assert.True(price > item.Sell, item.Id);
+                Assert.InRange(price, Math.Min(item.Buy / 2, item.Sell + 1), Math.Max(item.Buy * 3 / 2, item.Sell + 1));
+                Assert.Equal(price, Generator.ShopPrice(99, item.Id, item.Buy, item.Sell));
+            }
+            Assert.DoesNotContain(ItemTable.All.Where(Generator.HasShopPrice), item => item.Id == "misc_currency");
+        }
+
+        [Fact]
+        public void ShareCodesRoundTrip()
+        {
+            RandoOptions options = RandoOptions.FromPreset("chaos")!;
+            options[RandoOptions.Traps] = 2;
+            string code = RandoOptions.ShareCode(4242, options);
+
+            Assert.True(RandoOptions.TryParseShareCode(" " + code + " ", out ulong seed, out RandoOptions? parsed));
+            Assert.Equal(4242UL, seed);
+            Assert.Equal(options.ToString(), parsed.ToString());
+            Assert.False(RandoOptions.TryParseShareCode("4242", out _, out _));
+            Assert.False(RandoOptions.TryParseShareCode("abc-1.0", out _, out _));
+            Assert.False(RandoOptions.TryParseShareCode("4242-1.x", out _, out _));
         }
 
         [Fact]

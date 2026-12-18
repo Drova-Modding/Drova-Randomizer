@@ -73,6 +73,8 @@ namespace DrovaRandomizer.Systems.Run
                     return GrantMaxHealth(player, grant);
                 case GrantKind.Talent:
                     return GrantTalent(player, grant);
+                case GrantKind.Trap:
+                    return Traps.TrySpring(player, grant);
                 default:
                     MelonLogger.Error("Unhandled grant kind " + grant.Kind + " for '" + id + "'.");
                     return true;
