@@ -1,0 +1,51 @@
+# Traps, shop prices and share codes on seed 4242.
+launch A
+A wait ready=1 timeout=240
+A wait saves=separate timeout=1
+A load 5 0
+A wait world=1 timeout=240
+A run invincibility
+
+# Shop prices: seed 4242 asks 108 for a nail club that costs 100.
+A expect rando_price weapon_sword_nailClub == 100
+A run rando_start 4242 default shop_prices=1
+A expect state contains "rando=4242" timeout=10
+A expect rando_price weapon_sword_nailClub == 108
+A expect rando_copycode contains "| clipboard=4242-0.1.1.1.0.0.0.0.0.1.0.0.10.0.5.0.0.0.8.5.7.1.0.0.0.0.0.0.0.0.0.0.0.1.0.0.0.0.0.1"
+
+# Loading a save ends the run and restores the prices. A share code starts the same run again.
+A load 5 0
+A wait world=1 timeout=240
+A expect state contains "rando=none" timeout=30
+A expect rando_price weapon_sword_nailClub == 100
+A run rando_start 4242-0.1.1.1.0.0.0.0.0.1.0.0.10.0.5.0.0.0.8.5.7.1.0.0.0.0.0.0.0.0.0.0.0.1.0.0.0.0.0.1
+A expect state contains "rando=4242 checked=0 pending=0 options=79824c" timeout=10
+A expect rando_price weapon_sword_nailClub == 108
+A run invincibility
+
+# The thief takes 30% of the coins and runs off with them.
+A rando_money 968
+A expect inventory currency contains "misc_currency:1000;"
+A rando_grant trap_thief 1
+A expect inventory currency contains "misc_currency:700;" timeout=10
+A expect rando_actoritems Thief contains "misc_currency:300;" timeout=10
+
+# It runs: past the ambush distance within seconds.
+A expect near Thief 600 contains "0 dist=" timeout=15
+
+# Killed, its body gives the coins back.
+A tpnear Thief 0 30
+A hit Thief 1000
+A expect ai Thief contains dead=1 timeout=5
+A expect use LootInventory 100 contains used timeout=10
+A expect takeall == taken timeout=10
+A expect inventory currency contains "misc_currency:1000;" timeout=10
+
+# An ambush brings two or three creatures.
+A expect rando_ambushers == 0
+A rando_grant trap_ambush 1
+A expect rando_ambushers >= 2 timeout=20
+
+# Poison.
+A rando_grant trap_poison 1
+A expect effects me contains Poison timeout=10
