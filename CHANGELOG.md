@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-18
+### Added
+- New option "Traps among the loot": Off, Few, Some or Many. Some of the loot becomes a trap instead: an ambush of creatures around you, poison, or a thief who takes 30% of your coins and runs off with them. Catch the thief and kill it to get the coins back. Traps never end up in a shop. In co-op the host spawns every ambush and thief, so everyone sees the same ones.
+- New option "Random starting kit": the run starts with a random cheap weapon (with arrows for a bow), a cheap piece of armour, three random attribute points and 25 to 225 coins.
+- New option "Random shop prices": every shop item costs 50% to 150% of its usual price, the same for a seed on every machine. It always costs more than it sells for.
+- Share codes: "Copy share code" puts the seed and all options on the clipboard as one text, such as `4242-1.1.1.0...`. Pasting one into the seed field takes over its seed and options, and `rando_start` accepts one in place of the seed. The spoiler log starts with the run's code.
+
 ## [0.5.0] - 2026-12-04
 ### Added
 - New option "Better loot in later areas". Strong gear lies only in areas you reach later, and found items roll rarer the further you get: early areas give at most rare items, legendaries come from the Red Moor onwards, and the Red Tower gives only legendaries. Milestones count as later the more you reach. Shops follow it too: early traders sell early gear, and stock a trader only gets in a later chapter can be strong. Off by default, so runs already started stay as they are.
